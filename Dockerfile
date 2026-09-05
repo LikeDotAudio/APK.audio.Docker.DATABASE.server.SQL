@@ -51,7 +51,7 @@ COPY APK:Documentation/ /usr/share/nginx/html/APK:Documentation/
 COPY APK:DOCKERS/APK:audio:WebPortal/APK:OS/ /usr/share/nginx/html/APK:OS/
 # Successor to the old `COPY apps/` — the application trees were renamed.
 COPY APK:DOCKERS/APK:audio:WebPortal/APK:FrontEnd/ /usr/share/nginx/html/APK:FrontEnd/
-COPY APK:DOCKERS/Node:BareMetal/ /usr/share/nginx/html/APK:BareMetal/
+COPY APK:DOCKERS/APK:BareMetal/ /usr/share/nginx/html/APK:BareMetal/
 
 # The Soft Apps the desktop tiles open. Without this the portal is a shell whose
 # applications are all one HTTP 404 away: 48 files under APK:OS reach into this

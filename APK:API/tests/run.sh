@@ -15,7 +15,7 @@ set -uo pipefail
 
 API_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "$API_DIR/../../.." && pwd)"
-SCHEMA="$REPO_ROOT/APK:DOCKERS/Node:BareMetal/Core/SQL/schema/delta-capture.mariadb.sql"
+SCHEMA="$REPO_ROOT/APK:DOCKERS/APK:BareMetal/Core/SQL/schema/delta-capture.mariadb.sql"
 DB=apkapi-test-db
 
 if ! command -v docker >/dev/null 2>&1; then

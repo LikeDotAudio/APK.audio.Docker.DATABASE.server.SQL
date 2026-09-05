@@ -31,7 +31,7 @@
 #             APK:DOCKERS/Broker:MQTT/acl.example (three identities, so a
 #             browser tab cannot send SCPI), .apk.scripts/broker_credentials.sh
 #             (mints them into .rig/, gitignored), and
-#             APK:DOCKERS/Node:BareMetal/contracts/rust/src/broker_auth.rs (how an agent
+#             APK:DOCKERS/APK:BareMetal/contracts/rust/src/broker_auth.rs (how an agent
 #             reads them — from the ENVIRONMENT, never a config.ini, because
 #             those are published to the bus retained).
 #
@@ -58,7 +58,7 @@
 #
 
 # ONE PROJECT FOR FOUR STACKS. `apk-audio` is also the project name in
-# Broker:MQTT/, Node:BareMetal/ and APK:audio:WebPortal/, so the ecosystem's
+# Broker:MQTT/, APK:BareMetal/ and APK:audio:WebPortal/, so the ecosystem's
 # containers clump as a single group in `docker ps` and Docker Desktop instead
 # of four unrelated ones. Discovery:NMOS/ deliberately does NOT join it -- see
 # its header.
