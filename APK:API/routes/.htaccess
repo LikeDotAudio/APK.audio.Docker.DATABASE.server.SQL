@@ -1,0 +1,7 @@
+# Defence in depth. index.php is the front controller; nothing in this
+# directory is a page. Apache serves real files before the rewrite
+# (RewriteCond !-f in ../.htaccess), so without this a request for
+# /APK:API/routes/deltas.php would reach PHP directly. Every file here also refuses
+# to run unless APK_API is defined - this is the outer layer, that is the one
+# that survives a dotfile going missing in an upload.
+Require all denied

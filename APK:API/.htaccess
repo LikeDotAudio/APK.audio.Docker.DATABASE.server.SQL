@@ -1,0 +1,45 @@
+# APK:API — Apache configuration for the apk.audio host tier.
+
+# Make the Authorization header reach PHP.
+#
+# Apache does not expose it by default: mod_php strips it, and under CGI/FCGI —
+# which is what cPanel's PHP usually is — it never arrives at all. All three
+# directives, because which one applies depends on the SAPI and the Apache
+# version, and this file is deployed to a host we do not control.
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>
+<IfModule mod_cgi.c>
+    CGIPassAuth On
+</IfModule>
+
+# Route every request that is not a real file or directory to the front
+# controller. index.php derives its base from SCRIPT_NAME, so this folder can be
+# renamed on the host without touching any code.
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L,QSA,E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Never serve the config — it holds the database password and both keys — nor
+# the sample, which advertises the shape.
+<FilesMatch "^config(\.sample)?\.php$">
+    Require all denied
+</FilesMatch>
+
+# Never serve the schema over HTTP. It is staged here by deploy.py for the
+# installer to read; it is not a page and it maps the whole capture.
+<FilesMatch "\.sql$">
+    Require all denied
+</FilesMatch>
+
+# Never serve the CLI tools or the test suite.
+#
+# The rewrite above only redirects what is NOT a real file, so every real .php
+# file under this folder is otherwise served directly. Each of those scripts
+# also refuses any SAPI but `cli` on its first statement — either guard alone
+# would do, and neither alone is worth relying on, because an .htaccess that
+# stops being read on a host we do not control is a silent failure.
+<FilesMatch "\.(cli|test)\.php$">
+    Require all denied
+</FilesMatch>
