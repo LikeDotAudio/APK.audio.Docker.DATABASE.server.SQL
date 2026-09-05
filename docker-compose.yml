@@ -117,6 +117,16 @@ services:
       MARIADB_PASSWORD: ${MARIADB_PASSWORD:-DEV.DB}
     volumes:
       - mariadb-data:/var/lib/mysql
+      # NO /docker-entrypoint-initdb.d MOUNT, and the reason is not taste.
+      # A bind of this repository into a container CANNOT BE WRITTEN in this
+      # file: the source path carries two colons, and compose renders even the
+      # long `type: bind` form back into a `source:target:ro` string that the
+      # daemon rejects as an invalid volume specification (CLAUDE.md §1 — the
+      # path is correct and the tool reads it wrong). initdb.d would also have
+      # been the weaker half of the job: mariadb runs it only when the data
+      # directory is EMPTY, and `apk-audio_mariadb-data` already holds a live
+      # database. The `schema-init` service below applies the schema on every
+      # `up` instead, which covers the fresh volume and the existing one alike.
     # Without this the card said "Up" on a green dot the moment the process
     # existed -- diagnose.py reads no-healthcheck as ACTIVE RUNNING, so a server
     # still replaying InnoDB logs reported the same as one taking queries.
@@ -129,7 +139,96 @@ services:
       retries: 3
       start_period: 30s
 
-  # 3. APK.audio Web Shell & Portal
+  # 3. The PHP tier — the only thing in this stack that executes.
+  #
+  # WHAT IT IS FOR. `apk-audio` below is nginx over static trees, and SCAN's
+  # three corpus endpoints are copied into that document root by its build.
+  # With nothing to run them nginx returned the PHP SOURCE, the front end's
+  # JSON.parse threw on it, and the Scanalyze tab reported "offline" for a
+  # database that was healthy two services up. This closes that: nginx
+  # fastcgi_passes the named endpoints here, and this container connects to
+  # `mariadb` by service name over the compose network.
+  #
+  # NO PORT IS PUBLISHED. 9000 is reachable only from the compose network, so
+  # the interpreter is not exposed to the LAN the way the broker and the
+  # database above are — nginx is the only thing that can reach it.
+  #
+  # THE CODE IS COPIED IN, NOT BIND-MOUNTED, and that was forced. A bind of an
+  # api directory out of this repository cannot be expressed here at all: every
+  # candidate source path carries a colon and compose renders even the long
+  # `type: bind` form back into a `source:target:ro` string the daemon refuses
+  # (CLAUDE.md §1). So this behaves like the portal image beside it — the tree
+  # it serves is a photograph taken at build time, and editing an endpoint
+  # needs `up -d --build`, never a bare `restart`.
+  php:
+    build:
+      context: "../.."                                             # repo root
+      dockerfile: "APK:DOCKERS/Server:Storage:SQL database/Dockerfile.php"
+    image: storage-php:local
+    container_name: Storage-PHP
+    restart: unless-stopped
+    environment:
+      # `mariadb`, the service name — NOT localhost. PHP and the database are
+      # two containers here, so this container's loopback has nothing on it.
+      # The three SCAN endpoints fall back to the cPanel tier's `localhost`
+      # literals when these are unset, which is exactly what happens on the
+      # shared host where they cannot be set.
+      SCAN_DB_HOST: mariadb
+      SCAN_DB_PORT: 3306
+      SCAN_DB_NAME: ${MARIADB_DATABASE:-apkaudio}
+      SCAN_DB_USER: ${MARIADB_USER:-apkaudio}
+      SCAN_DB_PASS: ${MARIADB_PASSWORD:-DEV.DB}
+    # service_healthy: php-fpm does not connect at startup, but a first request
+    # against a server still replaying InnoDB logs answers 503 and the shell
+    # caches that as "the database is not there".
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    healthcheck:
+      # cgi-fcgi is not in the image and adding a package to probe a socket is
+      # more surface than the probe is worth. The PHP binary answering a
+      # one-expression script proves the interpreter and its extension set,
+      # which is the half of this container that can actually be broken —
+      # nginx reports the socket by failing.
+      test: ["CMD", "php", "-r", "exit(extension_loaded('pdo_mysql') ? 0 : 1);"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  # 3b. The scanalyzer schema, applied on every `up`. Runs once and exits.
+  #
+  # IDEMPOTENT, WHICH IS WHAT LETS IT RUN EVERY TIME. Every statement in
+  # schema.scanalyzer.mariadb.sql is CREATE TABLE IF NOT EXISTS, so this is a
+  # no-op against a live corpus and a full provision against an empty database.
+  # It is NOT the reset — `SCAN/Web_Front/tools/api/init_db.php` drops and
+  # recreates, and that is the only thing in the tree allowed to.
+  #
+  # IT RUNS THE SCHEMA THROUGH PHP RATHER THAN THE mariadb CLIENT. The file is
+  # baked into this image already and pdo_mysql is already installed, so the
+  # alternative was a second image carrying a client binary to read a file it
+  # would need mounted — and the mount is the thing that cannot be written.
+  #
+  # restart: "no" — a one-shot that has finished its work has EXITED, and
+  # `unless-stopped` would restart it forever.
+  schema-init:
+    image: storage-php:local
+    container_name: Storage-Schema-Init
+    restart: "no"
+    command: ["php", "/opt/apk/apply-schema.php"]
+    environment:
+      SCAN_DB_HOST: mariadb
+      SCAN_DB_PORT: 3306
+      SCAN_DB_NAME: ${MARIADB_DATABASE:-apkaudio}
+      SCAN_DB_USER: ${MARIADB_USER:-apkaudio}
+      SCAN_DB_PASS: ${MARIADB_PASSWORD:-DEV.DB}
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      php:
+        condition: service_started
+
+  # 4. APK.audio Web Shell & Portal
   apk-audio:
     build:
       context: "../.."                            # repo root
@@ -155,6 +254,12 @@ services:
       mqtt:
         condition: service_healthy
       mariadb:
+        condition: service_healthy
+      # Not for startup order — nginx starts fine without it — but so that
+      # `up` brings the tier that answers /api/* along with the tier that
+      # routes to it. A portal up without php 502s every endpoint, which is
+      # harder to read than the 404 it used to give.
+      php:
         condition: service_healthy
 
 volumes:
