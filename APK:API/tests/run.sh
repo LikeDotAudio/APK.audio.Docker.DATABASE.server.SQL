@@ -10,7 +10,7 @@
 # `desktopfit` and `shots` lanes do: a developer without Docker is not the
 # person to tell about it.
 #
-#   ./APK:DOCKERS/Storage:SQL database/APK:API/tests/run.sh
+#   ./APK:DOCKERS/Server:Storage:SQL database/APK:API/tests/run.sh
 set -uo pipefail
 
 API_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

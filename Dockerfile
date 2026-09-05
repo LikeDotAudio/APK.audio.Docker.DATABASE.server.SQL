@@ -1,6 +1,6 @@
 # Root Dockerfile for APK.audio Ecosystem Portal
 #
-#   docker compose -f 'APK:DOCKERS/Storage:SQL database/docker-compose.yml' up
+#   docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/docker-compose.yml' up
 #
 # The build context is the REPO ROOT (`context: ../..` in the compose file), not
 # this directory — every COPY below is repo-root-relative. The context trim is
@@ -90,7 +90,7 @@ RUN ln -s /usr/share/nginx/html/APK:FrontEnd /usr/share/nginx/html/FrontEnd && \
 # matching double-quote`, because the Dockerfile parser splits on whitespace
 # before it ever considers the quotes. Same family as the colon cases in
 # CLAUDE.md §1 — the path is correct and the tool reads it wrong.
-COPY ["APK:DOCKERS/Storage:SQL database/nginx.conf", "/etc/nginx/conf.d/default.conf"]
+COPY ["APK:DOCKERS/Server:Storage:SQL database/nginx.conf", "/etc/nginx/conf.d/default.conf"]
 
 # WHEN THIS IMAGE WAS BUILT, so the app plane can say so.
 #

@@ -1,8 +1,8 @@
 # APK.audio ecosystem portal — the LAN-address overlay.
 #
 #     sudo ./.apk.scripts/macvlan_shim.sh up            # once per boot, see WHY below
-#     docker compose -f 'APK:DOCKERS/Storage:SQL database/docker-compose.yml' \
-#                    -f 'APK:DOCKERS/Storage:SQL database/docker-compose.macvlan.yml' up -d
+#     docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/docker-compose.yml' \
+#                    -f 'APK:DOCKERS/Server:Storage:SQL database/docker-compose.macvlan.yml' up -d
 #
 #     mosquitto_sub -h 44.44.44.241 -t 'APK.audio/#' -v  # from ANY box on the LAN
 #     http://44.44.44.242/                               # the portal, port 80, no mapping
@@ -64,7 +64,7 @@
 # ── WHY THE PUBLISHED PORTS NARROW TO LOOPBACK ───────────────────────────────
 #
 # The base file publishes 1883, 9001 and 3306 on EVERY host interface, against a
-# broker config (`Broker:MQTT/mosquitto_local.conf`) that binds 0.0.0.0 with
+# broker config (`Server:Broker:MQTT/mosquitto_local.conf`) that binds 0.0.0.0 with
 # `allow_anonymous true` — the SECURITY NOTE at the top of the base file is
 # about exactly that. This overlay does not make that worse and does not fix it
 # either: it moves the LAN door from "every host interface" to "one address the
@@ -79,7 +79,7 @@
 # base file spells out — `allow_anonymous false` + `password_file` + `acl_file`,
 # minted by `.apk.scripts/broker_credentials.sh` — BEFORE this overlay, not
 # after. Note that the config has to move too: the `mqtt` service reads a copy
-# COPYed into its image by Broker:MQTT/Dockerfile.broker, and neither
+# COPYed into its image by Server:Broker:MQTT/Dockerfile.broker, and neither
 # credential file is in that image.
 #
 # `mariadb` is deliberately NOT on the macvlan network. Its root password

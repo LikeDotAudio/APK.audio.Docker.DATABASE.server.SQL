@@ -1,6 +1,6 @@
 # APK.audio Ecosystem Root Container Manager & Compose Stack
 #
-#     docker compose -f 'APK:DOCKERS/Storage:SQL database/docker-compose.yml' up -d
+#     docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/docker-compose.yml' up -d
 #
 # SECURITY NOTE — read before changing a port mapping, and before starting this
 # stack on a network you do not own.
@@ -27,8 +27,8 @@
 #             together: `allow_anonymous false`, a `password_file`, an
 #             `acl_file`, and a credential for every client that connects.
 #             The worked version of this already exists and is not theoretical:
-#             APK:DOCKERS/Broker:MQTT/mosquitto.conf (the three halves),
-#             APK:DOCKERS/Broker:MQTT/acl.example (three identities, so a
+#             APK:DOCKERS/Server:Broker:MQTT/mosquitto.conf (the three halves),
+#             APK:DOCKERS/Server:Broker:MQTT/acl.example (three identities, so a
 #             browser tab cannot send SCPI), .apk.scripts/broker_credentials.sh
 #             (mints them into .rig/, gitignored), and
 #             APK:DOCKERS/APK:BareMetal/contracts/rust/src/broker_auth.rs (how an agent
@@ -36,7 +36,7 @@
 #             those are published to the bus retained).
 #
 # AND THE BROKER CONFIG IS BAKED INTO AN IMAGE, NOT MOUNTED. `mqtt` below builds
-# APK:DOCKERS/Broker:MQTT/Dockerfile.broker, which COPYs mosquitto_local.conf
+# APK:DOCKERS/Server:Broker:MQTT/Dockerfile.broker, which COPYs mosquitto_local.conf
 # to /mosquitto/config/mosquitto.conf. Two consequences:
 #
 #   * editing the .conf needs a `--build` up, not a `restart.sh` — a restarted
@@ -58,9 +58,9 @@
 #
 
 # ONE PROJECT FOR FOUR STACKS. `apk-audio` is also the project name in
-# Broker:MQTT/, APK:BareMetal/ and APK:audio:WebPortal/, so the ecosystem's
+# Server:Broker:MQTT/, APK:BareMetal/ and APK:audio:WebPortal/, so the ecosystem's
 # containers clump as a single group in `docker ps` and Docker Desktop instead
-# of four unrelated ones. Discovery:NMOS/ deliberately does NOT join it -- see
+# of four unrelated ones. Server:Discovery:NMOS/ deliberately does NOT join it -- see
 # its header.
 #
 # EVERY NAMED VOLUME BELOW CARRIES AN EXPLICIT `name:`, AND THAT IS WHAT MAKES
@@ -76,9 +76,9 @@ services:
   mqtt:
     # BUILT, not pulled: the config is COPYed in rather than bind-mounted, so the
     # broker carries it through a reboot with no host path to go missing. See the
-    # header note above and APK:DOCKERS/Broker:MQTT/Dockerfile.broker.
+    # header note above and APK:DOCKERS/Server:Broker:MQTT/Dockerfile.broker.
     build:
-      context: "../Broker:MQTT"
+      context: "../Server:Broker:MQTT"
       dockerfile: Dockerfile.broker
     image: storage-broker:local
     container_name: Storage-Broker
@@ -133,7 +133,7 @@ services:
   apk-audio:
     build:
       context: "../.."                            # repo root
-      dockerfile: "APK:DOCKERS/Storage:SQL database/Dockerfile"   # relative to repo root
+      dockerfile: "APK:DOCKERS/Server:Storage:SQL database/Dockerfile"   # relative to repo root
     image: storage-portal:local
     container_name: Storage-Portal
     ports:
