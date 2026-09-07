@@ -1,3 +1,4 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
 set -u
 B=http://127.0.0.1:8080
 K='X-Api-Key: test-api-key'

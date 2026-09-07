@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
 # Run the APK:API suite against a real MariaDB, in Docker.
 #
 # There is no PHP and no MariaDB on this workstation, and the host this code
