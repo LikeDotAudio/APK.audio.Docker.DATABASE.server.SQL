@@ -204,6 +204,20 @@ services:
   # It is NOT the reset — `SCAN/Web_Front/tools/api/init_db.php` drops and
   # recreates, and that is the only thing in the tree allowed to.
   #
+  # THIS ONE-SHOT OWNS EVERY SCHEMA IN THIS DATABASE, INCLUDING THE ONES IT DID
+  # NOT AUTHOR. Two stacks share `apkaudio` and only this one provisions it, so
+  # "who applies the schema" has exactly one answer and it is here. The second
+  # schema is `delta-capture.mariadb.sql`, authored in APK:BareMetal and required
+  # by Server:Broker:MQTT's `Broker-SqlCapture`, which exits 1 while `bus_type`
+  # is missing. Before PLAN-999.01 nothing on the `up` path applied it: it was
+  # hand-applied on 2026-09-06 and again on 2026-09-07, and each time the next
+  # `down -v` threw it away and the capture restart-looped `unless-stopped`
+  # forever against a database that could never satisfy it.
+  #
+  # SO A NEW TABLE IS A ROW IN $SCHEMAS, NEVER A `docker exec`. A hand-apply
+  # cannot survive a volume recreation, and it is invisible to anybody reading
+  # this file to find out what is in the database.
+  #
   # IT RUNS THE SCHEMA THROUGH PHP RATHER THAN THE mariadb CLIENT. The file is
   # baked into this image already and pdo_mysql is already installed, so the
   # alternative was a second image carrying a client binary to read a file it
