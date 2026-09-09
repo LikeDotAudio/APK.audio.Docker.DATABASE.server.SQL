@@ -60,10 +60,20 @@ COPY APK:DOCKERS/APK:audio:WebPortal/APK:Softapps/SCAN/Web_Front/public/api/ /sr
 # Database Browser — plus the lib they share and the schema applier.
 COPY ["APK:DOCKERS/Server:Storage:SQL database/api/", "/srv/apk-api/"]
 
-# The schema itself, and the one-shot that applies it. Both live outside
+# The schemas themselves, and the one-shot that applies them. Both live outside
 # /srv/apk-api: nothing under a document root should be a thing that writes DDL,
 # even when the router in front of it names only two paths.
 COPY ["APK:DOCKERS/Server:Storage:SQL database/schema.scanalyzer.mariadb.sql", "/opt/apk/schema.scanalyzer.mariadb.sql"]
+
+# THE SECOND SCHEMA BELONGS TO ANOTHER STACK, AND THAT IS WHY IT IS COPIED HERE.
+# `Broker-SqlCapture` (Server:Broker:MQTT) opens its capture session against THIS
+# stack's database and exits 1 while `bus_type` is missing, so the delta-capture
+# mirror has to be provisioned by whoever provisions the database — and that is
+# this image. It was hand-applied twice, on 2026-09-06 and 2026-09-07, and both
+# times the next volume threw it away and the capture restart-looped. The build
+# context is the repo root, so the BareMetal path is reachable without staging a
+# second copy for the two trees to drift apart in. PLAN-999.01.
+COPY ["APK:DOCKERS/APK:BareMetal/Core/SQL/schema/delta-capture.mariadb.sql", "/opt/apk/delta-capture.mariadb.sql"]
 RUN mv /srv/apk-api/bin/apply-schema.php /opt/apk/apply-schema.php && rmdir /srv/apk-api/bin
 
 # Fail the BUILD, not the first request, on a syntax error in any endpoint.
