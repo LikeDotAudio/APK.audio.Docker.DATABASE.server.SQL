@@ -31,7 +31,16 @@
    `expect` is checked AFTER everything is applied, and it is the real gate: an
    `$applied` count proves statements ran, not that the objects a dependent
    container will ask for exist. Views belong in it — information_schema.TABLES
-   carries them, and `bus_now` is as load-bearing to a reader as `bus_delta`. */
+   carries them, and `bus_now` is as load-bearing to a reader as `bus_delta`.
+
+   AND IT IS NOW ALSO CHECKED WITHOUT STARTING ANYTHING. This array was, until
+   PLAN-1001.01, the only statement of what the shared database owes its
+   dependants, and the only way to test it was to run the containers and watch
+   what restart-looped. `APK:BareMetal/Core/SQL/test/check-schema-union.py`
+   reads the SQL each dependant actually executes off disk and refuses a table
+   that no row below promises — so a third stack joins by adding a row HERE and
+   a source root THERE, and forgetting either one is a red lane rather than an
+   outage. It runs in check.sh's `apkapi` lane, with no database. */
 $SCHEMAS = array(
     array(
         'label'  => 'scanalyzer',
