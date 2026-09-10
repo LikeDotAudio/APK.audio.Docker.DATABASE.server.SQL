@@ -40,8 +40,8 @@
 # overlay does not rely on it, because two things in this repository read the
 # stack over loopback and would go dark:
 #
-#   Docker:Management/docker scripts/verify.sh    probes 127.0.0.1 on 1883, 9001, 3306
-#   Docker:Management/docker scripts/endpoints.sh reads `docker port`, which is empty
+#   Docker:Management/SRC/docker scripts/verify.sh    probes 127.0.0.1 on 1883, 9001, 3306
+#   Docker:Management/SRC/docker scripts/endpoints.sh reads `docker port`, which is empty
 #                                          for a macvlan-only container
 #
 # So each service stays on the compose bridge AND gains a macvlan NIC. The host
