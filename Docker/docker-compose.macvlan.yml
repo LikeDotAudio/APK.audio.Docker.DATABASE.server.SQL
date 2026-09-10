@@ -1,8 +1,8 @@
 # APK.audio ecosystem portal — the LAN-address overlay.
 #
 #     sudo ./.apk.scripts/macvlan_shim.sh up            # once per boot, see WHY below
-#     docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/docker-compose.yml' \
-#                    -f 'APK:DOCKERS/Server:Storage:SQL database/docker-compose.macvlan.yml' up -d
+#     docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.yml' \
+#                    -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.macvlan.yml' up -d
 #
 #     mosquitto_sub -h 44.44.44.241 -t 'APK.audio/#' -v  # from ANY box on the LAN
 #     http://44.44.44.242/                               # the portal, port 80, no mapping

@@ -1,6 +1,6 @@
 # Root Dockerfile for APK.audio Ecosystem Portal
 #
-#   docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/docker-compose.yml' up
+#   docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.yml' up
 #
 # The build context is the REPO ROOT (`context: ../..` in the compose file), not
 # this directory — every COPY below is repo-root-relative. The context trim is
@@ -20,13 +20,13 @@ LABEL description="APK.audio — Master Suite & Ecosystem Portal Container"
 # reorganisation and each one failed the build outright once it was gone. A
 # `COPY` of a directory that still exists survives a file being filed inside it.
 #
-# `APK:DOCKERS/APK:audio:WebPortal/index.html`, not `index.html`. The landing page left the
+# `APK:DOCKERS/APK:audio:WebPortal/SRC/index.html`, not `index.html`. The landing page left the
 # repo root on 2026-09-03 (3300b02f) to sit beside the image that serves it,
 # and this line did not follow it — a COPY of a file that moved is a hard
 # build failure, so the stack came down and did not come back up. The page is
 # a redirect into ./APK%3AOS/index.html, which the COPY below puts at the same
 # level, so it must land at the html ROOT and not under a folder.
-COPY APK:DOCKERS/APK:audio:WebPortal/index.html /usr/share/nginx/html/index.html
+COPY APK:DOCKERS/APK:audio:WebPortal/SRC/index.html /usr/share/nginx/html/index.html
 
 # THE PORTAL'S OWN STATUS URL, at /status.html. Beside index.html and for the
 # same reason: it is a root document, not a tree, and the RUN at the foot of
@@ -36,7 +36,7 @@ COPY APK:DOCKERS/APK:audio:WebPortal/index.html /usr/share/nginx/html/index.html
 # exactly one had an address that answered "are you well" -- the BareMetal
 # node's supervisor. nginx answers "are you there", and 200 over a tree copied
 # out of a three-week-old build is that same 200. The page states which build.
-COPY APK:DOCKERS/APK:audio:WebPortal/status.html /usr/share/nginx/html/status.html
+COPY APK:DOCKERS/APK:audio:WebPortal/SRC/status.html /usr/share/nginx/html/status.html
 
 COPY README.md /usr/share/nginx/html/README.md
 # ARCHITECTURE.md and the audits both live in here now. The monorepo reorg
@@ -48,10 +48,10 @@ COPY README.md /usr/share/nginx/html/README.md
 COPY APK:Documentation/ /usr/share/nginx/html/APK:Documentation/
 # index.html's only link is ./APK%3AOS/index.html — without this the portal
 # serves a landing page whose one navigation target 404s.
-COPY APK:DOCKERS/APK:audio:WebPortal/APK:OS/ /usr/share/nginx/html/APK:OS/
+COPY APK:DOCKERS/APK:audio:WebPortal/SRC/APK:OS/ /usr/share/nginx/html/APK:OS/
 # Successor to the old `COPY apps/` — the application trees were renamed.
-COPY APK:DOCKERS/APK:audio:WebPortal/APK:FrontEnd/ /usr/share/nginx/html/APK:FrontEnd/
-COPY APK:DOCKERS/APK:BareMetal/ /usr/share/nginx/html/APK:BareMetal/
+COPY APK:DOCKERS/APK:audio:WebPortal/SRC/APK:FrontEnd/ /usr/share/nginx/html/APK:FrontEnd/
+COPY APK:DOCKERS/APK:BareMetal/SRC/ /usr/share/nginx/html/APK:BareMetal/
 
 # The Soft Apps the desktop tiles open. Without this the portal is a shell whose
 # applications are all one HTTP 404 away: 48 files under APK:OS reach into this
@@ -71,7 +71,7 @@ COPY APK:DOCKERS/APK:BareMetal/ /usr/share/nginx/html/APK:BareMetal/
 # a hand-maintained list of 48 files' targets is the staleness that whole-
 # directory COPY exists to avoid, and it is the thing this Dockerfile's own
 # header argues against three COPYs above. PLAN-308.01.
-COPY APK:DOCKERS/APK:audio:WebPortal/APK:Softapps/ /usr/share/nginx/html/APK:Softapps/
+COPY APK:DOCKERS/APK:audio:WebPortal/SRC/APK:Softapps/ /usr/share/nginx/html/APK:Softapps/
 
 # Legacy route aliases for Nginx static serving (/FrontEnd, /engine, /BareMetal, /Documentation)
 RUN ln -s /usr/share/nginx/html/APK:FrontEnd /usr/share/nginx/html/FrontEnd && \
@@ -90,7 +90,7 @@ RUN ln -s /usr/share/nginx/html/APK:FrontEnd /usr/share/nginx/html/FrontEnd && \
 # matching double-quote`, because the Dockerfile parser splits on whitespace
 # before it ever considers the quotes. Same family as the colon cases in
 # CLAUDE.md §1 — the path is correct and the tool reads it wrong.
-COPY ["APK:DOCKERS/Server:Storage:SQL database/nginx.conf", "/etc/nginx/conf.d/default.conf"]
+COPY ["APK:DOCKERS/Server:Storage:SQL database/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]
 
 # WHEN THIS IMAGE WAS BUILT, so the app plane can say so.
 #

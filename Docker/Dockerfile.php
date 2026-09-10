@@ -1,6 +1,6 @@
 # The stack's PHP tier — php-fpm behind the portal's nginx, and nothing else.
 #
-#   docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/docker-compose.yml' up -d --build
+#   docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d --build
 #
 # WHY IT EXISTS. Storage-Portal is `nginx:alpine` over static trees, and SCAN's
 # three endpoints (`db_status.php`, `get_peaks.php`, `upload_peak.php`) are
@@ -54,16 +54,16 @@ EXPOSE 9000
 # corpus. Those are outside publicDir on purpose and they are outside this image
 # for the same reason — nginx's endpoint whitelist is the second half of that,
 # and neither half is sufficient alone.
-COPY APK:DOCKERS/APK:audio:WebPortal/APK:Softapps/SCAN/Web_Front/public/api/ /srv/scan-api/
+COPY APK:DOCKERS/APK:audio:WebPortal/SRC/APK:Softapps/SCAN/Web_Front/public/api/ /srv/scan-api/
 
 # This stack's own routes — /api/db/tables and /api/db/query, behind the shell's
 # Database Browser — plus the lib they share and the schema applier.
-COPY ["APK:DOCKERS/Server:Storage:SQL database/api/", "/srv/apk-api/"]
+COPY ["APK:DOCKERS/Server:Storage:SQL database/SRC/api/", "/srv/apk-api/"]
 
 # The schemas themselves, and the one-shot that applies them. Both live outside
 # /srv/apk-api: nothing under a document root should be a thing that writes DDL,
 # even when the router in front of it names only two paths.
-COPY ["APK:DOCKERS/Server:Storage:SQL database/schema.scanalyzer.mariadb.sql", "/opt/apk/schema.scanalyzer.mariadb.sql"]
+COPY ["APK:DOCKERS/Server:Storage:SQL database/SRC/schema.scanalyzer.mariadb.sql", "/opt/apk/schema.scanalyzer.mariadb.sql"]
 
 # THE SECOND SCHEMA BELONGS TO ANOTHER STACK, AND THAT IS WHY IT IS COPIED HERE.
 # `Broker-SqlCapture` (Server:Broker:MQTT) opens its capture session against THIS
@@ -73,7 +73,7 @@ COPY ["APK:DOCKERS/Server:Storage:SQL database/schema.scanalyzer.mariadb.sql", "
 # times the next volume threw it away and the capture restart-looped. The build
 # context is the repo root, so the BareMetal path is reachable without staging a
 # second copy for the two trees to drift apart in. PLAN-999.01.
-COPY ["APK:DOCKERS/APK:BareMetal/Core/SQL/schema/delta-capture.mariadb.sql", "/opt/apk/delta-capture.mariadb.sql"]
+COPY ["APK:DOCKERS/APK:BareMetal/SRC/Core/SQL/schema/delta-capture.mariadb.sql", "/opt/apk/delta-capture.mariadb.sql"]
 RUN mv /srv/apk-api/bin/apply-schema.php /opt/apk/apply-schema.php && rmdir /srv/apk-api/bin
 
 # Fail the BUILD, not the first request, on a syntax error in any endpoint.

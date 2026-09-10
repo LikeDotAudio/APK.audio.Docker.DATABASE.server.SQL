@@ -26,7 +26,7 @@
 -- one explicit apply:
 --
 --   docker exec -i Storage-MariaDB mariadb -uapkaudio -pDEV.DB apkaudio \
---       < 'APK:DOCKERS/Server:Storage:SQL database/schema.scanalyzer.mariadb.sql'
+--       < 'APK:DOCKERS/Server:Storage:SQL database/SRC/schema.scanalyzer.mariadb.sql'
 
 SET NAMES utf8mb4;
 

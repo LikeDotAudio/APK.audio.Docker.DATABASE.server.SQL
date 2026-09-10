@@ -1,12 +1,12 @@
 # APK.audio Ecosystem Root Container Manager & Compose Stack
 #
-#     docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/docker-compose.yml' up -d
+#     docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d
 #
 # SECURITY NOTE — read before changing a port mapping, and before starting this
 # stack on a network you do not own.
 #
 # Every port below is published on ALL host interfaces. The sibling stack,
-# APK:DOCKERS/APK:audio:WebPortal/docker-compose.yml, publishes the same two broker ports
+# APK:DOCKERS/APK:audio:WebPortal/Docker/docker-compose.yml, publishes the same two broker ports
 # as `127.0.0.1:1883:1883` and carries a note saying why. This one does not, and
 # the difference is not a preference: the broker config it mounts also binds
 # 0.0.0.0 and sets `allow_anonymous true`. Loopback was never a policy — it was
@@ -27,16 +27,16 @@
 #             together: `allow_anonymous false`, a `password_file`, an
 #             `acl_file`, and a credential for every client that connects.
 #             The worked version of this already exists and is not theoretical:
-#             APK:DOCKERS/Server:Broker:MQTT/mosquitto.conf (the three halves),
-#             APK:DOCKERS/Server:Broker:MQTT/acl.example (three identities, so a
+#             APK:DOCKERS/Server:Broker:MQTT/SRC/mosquitto.conf (the three halves),
+#             APK:DOCKERS/Server:Broker:MQTT/SRC/acl.example (three identities, so a
 #             browser tab cannot send SCPI), .apk.scripts/broker_credentials.sh
 #             (mints them into .rig/, gitignored), and
-#             APK:DOCKERS/APK:BareMetal/contracts/rust/src/broker_auth.rs (how an agent
+#             APK:DOCKERS/APK:BareMetal/SRC/contracts/rust/src/broker_auth.rs (how an agent
 #             reads them — from the ENVIRONMENT, never a config.ini, because
 #             those are published to the bus retained).
 #
 # AND THE BROKER CONFIG IS BAKED INTO AN IMAGE, NOT MOUNTED. `mqtt` below builds
-# APK:DOCKERS/Server:Broker:MQTT/Dockerfile.broker, which COPYs mosquitto_local.conf
+# APK:DOCKERS/Server:Broker:MQTT/Docker/Dockerfile.broker, which COPYs mosquitto_local.conf
 # to /mosquitto/config/mosquitto.conf. Two consequences:
 #
 #   * editing the .conf needs a `--build` up, not a `restart.sh` — a restarted
@@ -78,8 +78,8 @@ services:
     # broker carries it through a reboot with no host path to go missing. See the
     # header note above and APK:DOCKERS/Server:Broker:MQTT/Dockerfile.broker.
     build:
-      context: "../Server:Broker:MQTT"
-      dockerfile: Dockerfile.broker
+      context: "../../Server:Broker:MQTT/SRC"
+      dockerfile: ../Docker/Dockerfile.broker
     image: storage-broker:local
     container_name: Storage-Broker
     restart: always
@@ -165,8 +165,8 @@ services:
   # needs `up -d --build`, never a bare `restart`.
   php:
     build:
-      context: "../.."                                             # repo root
-      dockerfile: "APK:DOCKERS/Server:Storage:SQL database/Dockerfile.php"
+      context: "../../.."                                             # repo root
+      dockerfile: "APK:DOCKERS/Server:Storage:SQL database/Docker/Dockerfile.php"
     image: storage-php:local
     container_name: Storage-PHP
     restart: unless-stopped
@@ -248,8 +248,8 @@ services:
   # 4. APK.audio Web Shell & Portal
   apk-audio:
     build:
-      context: "../.."                            # repo root
-      dockerfile: "APK:DOCKERS/Server:Storage:SQL database/Dockerfile"   # relative to repo root
+      context: "../../.."                            # repo root
+      dockerfile: "APK:DOCKERS/Server:Storage:SQL database/Docker/Dockerfile"   # relative to repo root
     image: storage-portal:local
     container_name: Storage-Portal
     ports:
