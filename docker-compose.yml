@@ -44,7 +44,7 @@
 #   * adding `password_file`/`acl_file` to that config alone still makes the
 #     broker exit at startup, because no passwd or acl file is copied beside it.
 #     The AUTHENTICATE exit is a change to three files, not one — see
-#     APK:Documentation/100_Plans/ for PLAN-292.01, which carries the apply order.
+#     APK:Documentation/100_🗓🛣☑ Plans/ for PLAN-292.01, which carries the apply order.
 #
 # It was a bind of /tmp/apk_mqtt_config/mosquitto.conf until 2026-09-04, staged
 # there by stage_mqtt_config() because the repo path crosses two colons. /tmp is
