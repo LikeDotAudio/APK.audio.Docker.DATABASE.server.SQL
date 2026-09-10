@@ -90,9 +90,13 @@ services:
       - "1883:1883"   # Native MQTT
       - "9001:9001"   # MQTT WebSockets (Browser)
     volumes:
-      # DECORATIVE WHILE mosquitto_local.conf SETS `persistence false` — see
-      # that file's comment and PLAN-935.02. Kept mounted rather than removed
-      # so turning persistence on is a config change, not a compose edit.
+      # WHERE THE RETAINED TREE SURVIVES A RESTART. `mosquitto_local.conf` sets
+      # `persistence true` and `persistence_location /mosquitto/data/`, so this
+      # volume is load-bearing: remove it and every retained document on the
+      # house broker goes back to being lost on every `up`. It was decorative
+      # while that file said `persistence false`, and it was kept mounted
+      # through that precisely so the ruling could be a config change rather
+      # than a compose edit — which is what PLAN-935.02 made it.
       - broker-data:/mosquitto/data
     healthcheck:
       # A LIVE ROUND TRIP, not a port probe: the failure this stack actually had
