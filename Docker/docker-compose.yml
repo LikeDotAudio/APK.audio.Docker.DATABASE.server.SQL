@@ -1,109 +1,73 @@
-# APK.audio Ecosystem Root DockTor & Compose Stack
-#
+# APK.audio ecosystem root stack — broker, MariaDB, PHP tier, portal.
 #     docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d
 #
-# SECURITY NOTE — read before changing a port mapping, and before starting this
-# stack on a network you do not own.
-#
-# Every port below is published on ALL host interfaces. The sibling stack,
-# APK:DOCKERS/APK:audio:WebPortal/Docker/docker-compose.yml, publishes the same two broker ports
-# as `127.0.0.1:1883:1883` and carries a note saying why. This one does not, and
-# the difference is not a preference: the broker config it mounts also binds
-# 0.0.0.0 and sets `allow_anonymous true`. Loopback was never a policy — it was
-# the absence of one. `allow_anonymous true` and a loopback bind are a PAIR, and
-# only the second half was ever a control.
-#
-# What that costs when the pair is broken: the bus is not a passive transport.
-# Publishing to APK.audio/System/Protocols/visa/Device/+/+/+/Write causes the
-# orchestrator to execute that payload as SCPI on real lab hardware. Anyone on
-# the same network can drive the bench, with no credential.
-#
-# There are two whole exits and no half of one:
-#
-#   CONFINE   prefix both broker mappings with `127.0.0.1:` AND leave
-#             `allow_anonymous true` where it is. Both halves, or neither.
-#
-#   AUTHENTICATE  keep the LAN bind and turn on all three of the other halves
-#             together: `allow_anonymous false`, a `password_file`, an
-#             `acl_file`, and a credential for every client that connects.
-#             The worked version of this already exists and is not theoretical:
-#             APK:DOCKERS/Server:Broker:MQTT/SRC/mosquitto.conf (the three halves),
-#             APK:DOCKERS/Server:Broker:MQTT/SRC/acl.example (three identities, so a
-#             browser tab cannot send SCPI), .apk.scripts/broker_credentials.sh
-#             (mints them into .rig/, gitignored), and
-#             APK:DOCKERS/APK:BareMetal/SRC/contracts/rust/src/broker_auth.rs (how an agent
-#             reads them — from the ENVIRONMENT, never a config.ini, because
-#             those are published to the bus retained).
-#
-# AND THE BROKER CONFIG IS BAKED INTO AN IMAGE, NOT MOUNTED. `mqtt` below builds
-# APK:DOCKERS/Server:Broker:MQTT/Docker/Dockerfile.broker, which COPYs mosquitto_local.conf
-# to /mosquitto/config/mosquitto.conf. Two consequences:
-#
-#   * editing the .conf needs a `--build` up, not a `restart.sh` — a restarted
-#     container keeps the old image and therefore the old config;
-#   * adding `password_file`/`acl_file` to that config alone still makes the
-#     broker exit at startup, because no passwd or acl file is copied beside it.
-#     The AUTHENTICATE exit is a change to three files, not one — see
-#     APK:Documentation/100_🗓🛣☑ Plans/ for PLAN-292.01, which carries the apply order.
-#
-# It was a bind of /tmp/apk_mqtt_config/mosquitto.conf until 2026-09-04, staged
-# there by stage_mqtt_config() because the repo path crosses two colons. /tmp is
+# ⚠️ SECURITY — read before changing a port mapping, and before starting this
+#    stack on a network you do not own.
+# Every port below is published on ALL host interfaces, against a broker config
+# that binds 0.0.0.0 with `allow_anonymous true`. Those two are a PAIR, and only
+# the bind was ever a control.
+# What that costs: the bus is not a passive transport. Publishing to
+# APK.audio/System/Protocols/visa/Device/+/+/+/Write makes the orchestrator
+# execute that payload as SCPI on real lab hardware, with no credential.
+# Two whole exits and no half of one:
+#   CONFINE       prefix both broker mappings with 127.0.0.1: AND leave
+#                 allow_anonymous true. Both halves, or neither.
+#   AUTHENTICATE  keep the LAN bind and turn on all of: allow_anonymous false,
+#                 a password_file, an acl_file, and a credential per client. The
+#                 worked version exists — Server:Broker:MQTT/SRC/mosquitto.conf,
+#                 acl.example, .apk.scripts/broker_credentials.sh (mints into
+#                 .rig/, gitignored), and contracts/rust/src/broker_auth.rs (how
+#                 an agent reads them: from the ENVIRONMENT, never a config.ini,
+#                 because those are published to the bus retained).
+# THE BROKER CONFIG IS BAKED INTO AN IMAGE, NOT MOUNTED (Dockerfile.broker COPYs
+# mosquitto_local.conf). Two consequences: editing the .conf needs a `--build`
+# up, not a restart; and adding password_file/acl_file to that config alone
+# makes the broker exit at startup, because no passwd or acl file is copied
+# beside it — the AUTHENTICATE exit is three files, not one.
+# It was a bind of /tmp/apk_mqtt_config/mosquitto.conf until 2026-09-04. /tmp is
 # cleared on reboot and the daemon CREATES a missing bind source as a root-owned
-# directory, so the broker came back after a restart with a directory over its
-# config, refused every connection on 1883, and only `sudo rm -rf` cleared it.
-# Dockerfile.broker's header carries the whole account.
-#
-# Also on this stack, and the same shape: `mariadb` publishes 3306 on every
-# interface with a root password that defaults to the literal `DEV.DB`.
-#
+# directory, so the broker came back with a directory over its config, refused
+# every connection on 1883, and only `sudo rm -rf` cleared it.
+# Also here, same shape: mariadb publishes 3306 on every interface with a root
+# password defaulting to the literal `DEV.DB`.
 
-# ONE PROJECT FOR FOUR STACKS. `apk-audio` is also the project name in
-# Server:Broker:MQTT/, APK:BareMetal/ and APK:audio:WebPortal/, so the ecosystem's
-# containers clump as a single group in `docker ps` and Docker Desktop instead
-# of four unrelated ones. Server:Discovery:NMOS/ deliberately does NOT join it -- see
-# its header.
-#
-# EVERY NAMED VOLUME BELOW CARRIES AN EXPLICIT `name:`, AND THAT IS WHAT MAKES
-# THE SHARED PROJECT SAFE. Compose prefixes a volume key with the project name,
-# so folding four projects into one would have re-pointed mariadb-data at a
-# fresh empty volume and silently lost the database. The pinned names are the
-# ones the volumes already have on disk; they also keep this stack's
-# broker-data distinct from the two other stacks that declare that same key.
+# ONE PROJECT FOR FOUR STACKS: `apk-audio` is also the project in
+# Server:Broker:MQTT/, APK:BareMetal/ and APK:audio:WebPortal/, so the
+# ecosystem containers clump as one group. NMOS deliberately does not join.
+# ⚠️ EVERY NAMED VOLUME CARRIES AN EXPLICIT `name:`, which is what makes the
+#    shared project safe: compose prefixes a volume key with the project, so
+#    folding four projects into one would have re-pointed mariadb-data at a
+#    fresh empty volume and silently lost the database.
 name: apk-audio
 
 services:
   # 1. MQTT House Broker (Always running, used for mirroring and local testing)
   mqtt:
-    # BUILT, not pulled: the config is COPYed in rather than bind-mounted, so the
-    # broker carries it through a reboot with no host path to go missing. See the
-    # header note above and APK:DOCKERS/Server:Broker:MQTT/Dockerfile.broker.
+    # BUILT, not pulled: the config is COPYed in rather than bind-mounted, so
+    # the broker carries it through a reboot with no host path to go missing.
     build:
       context: "../../Server:Broker:MQTT/SRC"
       dockerfile: ../Docker/Dockerfile.broker
     image: storage-broker:local
     container_name: Storage-Broker
     restart: always
-    # Published on EVERY host interface, against a broker config that binds
-    # 0.0.0.0 with allow_anonymous true. See the SECURITY NOTE at the top of
-    # this file before narrowing or widening these.
+    # Published on EVERY host interface, against a broker that binds 0.0.0.0
+    # with allow_anonymous true. See the SECURITY note at the top.
     ports:
       - "1883:1883"   # Native MQTT
       - "9001:9001"   # MQTT WebSockets (Browser)
     volumes:
-      # WHERE THE RETAINED TREE SURVIVES A RESTART. `mosquitto_local.conf` sets
-      # `persistence true` and `persistence_location /mosquitto/data/`, so this
-      # volume is load-bearing: remove it and every retained document on the
-      # house broker goes back to being lost on every `up`. It was decorative
-      # while that file said `persistence false`, and it was kept mounted
-      # through that precisely so the ruling could be a config change rather
-      # than a compose edit — which is what PLAN-935.02 made it.
+      # WHERE THE RETAINED TREE SURVIVES A RESTART: mosquitto_local.conf sets
+      # persistence true and persistence_location /mosquitto/data/, so this
+      # volume is load-bearing — remove it and every retained document on the
+      # house broker is lost on every `up`.
       - broker-data:/mosquitto/data
     healthcheck:
-      # A LIVE ROUND TRIP, not a port probe: the failure this stack actually had
-      # was a broker whose process was up and whose every CONNECT was refused, so
-      # `docker ps` read healthy while the bus was dead. -W, not timeout+SIGTERM:
-      # mosquitto_sub loses buffered output when it is killed, and a subscriber
-      # that IS working then reports nothing.
+      # A LIVE ROUND TRIP, not a port probe: the failure this stack had was a
+      # broker whose process was up and whose every CONNECT was refused, so
+      # docker ps read healthy while the bus was dead. -W, not timeout+SIGTERM:
+      # mosquitto_sub loses buffered output when killed, so a working
+      # subscriber then reports nothing.
       test: ["CMD", "mosquitto_sub", "-h", "localhost", "-t", "$$SYS/#", "-C", "1", "-W", "3"]
       interval: 30s
       timeout: 10s
@@ -124,21 +88,18 @@ services:
       MARIADB_PASSWORD: ${MARIADB_PASSWORD:-DEV.DB}
     volumes:
       - mariadb-data:/var/lib/mysql
-      # NO /docker-entrypoint-initdb.d MOUNT, and the reason is not taste.
-      # A bind of this repository into a container CANNOT BE WRITTEN in this
-      # file: the source path carries two colons, and compose renders even the
-      # long `type: bind` form back into a `source:target:ro` string that the
-      # daemon rejects as an invalid volume specification (CLAUDE.md §1 — the
-      # path is correct and the tool reads it wrong). initdb.d would also have
-      # been the weaker half of the job: mariadb runs it only when the data
-      # directory is EMPTY, and `apk-audio_mariadb-data` already holds a live
-      # database. The `schema-init` service below applies the schema on every
-      # `up` instead, which covers the fresh volume and the existing one alike.
-    # Without this the card said "Up" on a green dot the moment the process
-    # existed -- diagnose.py reads no-healthcheck as ACTIVE RUNNING, so a server
-    # still replaying InnoDB logs reported the same as one taking queries.
-    # `healthcheck.sh` ships in the mariadb image; --innodb_initialized is the
-    # half that separates "listening" from "usable".
+      # NO /docker-entrypoint-initdb.d MOUNT, and not by taste: a bind of this
+      # repository CANNOT BE WRITTEN here — the source carries two colons and
+      # compose renders even the long `type: bind` form back into a
+      # source:target:ro string the daemon rejects. initdb.d would also be the
+      # weaker half: mariadb runs it only when the data directory is EMPTY, and
+      # the volume already holds a live database. The schema-init service below
+      # applies the schema on every `up`, covering both cases.
+    # Without this the card said "Up" the moment the process existed —
+    # diagnose.py reads no-healthcheck as ACTIVE RUNNING, so a server still
+    # replaying InnoDB logs reported the same as one taking queries.
+    # healthcheck.sh ships in the image; --innodb_initialized is the half that
+    # separates "listening" from "usable".
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 30s
@@ -147,26 +108,18 @@ services:
       start_period: 30s
 
   # 3. The PHP tier — the only thing in this stack that executes.
-  #
-  # WHAT IT IS FOR. `apk-audio` below is nginx over static trees, and SCAN's
-  # three corpus endpoints are copied into that document root by its build.
-  # With nothing to run them nginx returned the PHP SOURCE, the front end's
-  # JSON.parse threw on it, and the Scanalyze tab reported "offline" for a
-  # database that was healthy two services up. This closes that: nginx
-  # fastcgi_passes the named endpoints here, and this container connects to
-  # `mariadb` by service name over the compose network.
-  #
-  # NO PORT IS PUBLISHED. 9000 is reachable only from the compose network, so
-  # the interpreter is not exposed to the LAN the way the broker and the
-  # database above are — nginx is the only thing that can reach it.
-  #
-  # THE CODE IS COPIED IN, NOT BIND-MOUNTED, and that was forced. A bind of an
-  # api directory out of this repository cannot be expressed here at all: every
-  # candidate source path carries a colon and compose renders even the long
-  # `type: bind` form back into a `source:target:ro` string the daemon refuses
-  # (CLAUDE.md §1). So this behaves like the portal image beside it — the tree
-  # it serves is a photograph taken at build time, and editing an endpoint
-  # needs `up -d --build`, never a bare `restart`.
+  # WHAT IT IS FOR: `apk-audio` below is nginx over static trees, and SCAN three
+  # corpus endpoints are copied into that document root. With nothing to run
+  # them nginx returned the PHP SOURCE, the front end JSON.parse threw, and the
+  # Scanalyze tab reported "offline" for a healthy database. nginx
+  # fastcgi_passes the named endpoints here, and this container reaches
+  # `mariadb` by service name.
+  # NO PORT IS PUBLISHED: 9000 is reachable only from the compose network, so
+  # the interpreter is not on the LAN the way the broker and database are.
+  # THE CODE IS COPIED IN, NOT BIND-MOUNTED, and that was forced — every
+  # candidate source path carries a colon. So this behaves like the portal image
+  # beside it: the tree it serves is a photograph taken at build time, and
+  # editing an endpoint needs `up -d --build`, never a bare restart.
   php:
     build:
       context: "../../.."                                             # repo root
@@ -175,28 +128,26 @@ services:
     container_name: Storage-PHP
     restart: unless-stopped
     environment:
-      # `mariadb`, the service name — NOT localhost. PHP and the database are
-      # two containers here, so this container's loopback has nothing on it.
-      # The three SCAN endpoints fall back to the cPanel tier's `localhost`
-      # literals when these are unset, which is exactly what happens on the
-      # shared host where they cannot be set.
+      # `mariadb`, the service name — NOT localhost: PHP and the database are
+      # two containers, so this container loopback has nothing on it. The three
+      # SCAN endpoints fall back to the cPanel tier localhost literals when
+      # these are unset, which is what happens on the shared host.
       SCAN_DB_HOST: mariadb
       SCAN_DB_PORT: 3306
       SCAN_DB_NAME: ${MARIADB_DATABASE:-apkaudio}
       SCAN_DB_USER: ${MARIADB_USER:-apkaudio}
       SCAN_DB_PASS: ${MARIADB_PASSWORD:-DEV.DB}
     # service_healthy: php-fpm does not connect at startup, but a first request
-    # against a server still replaying InnoDB logs answers 503 and the shell
+    # against a server still replaying InnoDB logs answers 503, and the shell
     # caches that as "the database is not there".
     depends_on:
       mariadb:
         condition: service_healthy
     healthcheck:
-      # cgi-fcgi is not in the image and adding a package to probe a socket is
+      # cgi-fcgi is not in the image, and adding a package to probe a socket is
       # more surface than the probe is worth. The PHP binary answering a
       # one-expression script proves the interpreter and its extension set,
-      # which is the half of this container that can actually be broken —
-      # nginx reports the socket by failing.
+      # which is the half of this container that can be broken.
       test: ["CMD", "php", "-r", "exit(extension_loaded('pdo_mysql') ? 0 : 1);"]
       interval: 30s
       timeout: 10s
@@ -204,34 +155,25 @@ services:
       start_period: 5s
 
   # 3b. The scanalyzer schema, applied on every `up`. Runs once and exits.
-  #
-  # IDEMPOTENT, WHICH IS WHAT LETS IT RUN EVERY TIME. Every statement in
-  # schema.scanalyzer.mariadb.sql is CREATE TABLE IF NOT EXISTS, so this is a
-  # no-op against a live corpus and a full provision against an empty database.
-  # It is NOT the reset — `SCAN/Web_Front/tools/api/init_db.php` drops and
-  # recreates, and that is the only thing in the tree allowed to.
-  #
-  # THIS ONE-SHOT OWNS EVERY SCHEMA IN THIS DATABASE, INCLUDING THE ONES IT DID
-  # NOT AUTHOR. Two stacks share `apkaudio` and only this one provisions it, so
-  # "who applies the schema" has exactly one answer and it is here. The second
-  # schema is `delta-capture.mariadb.sql`, authored in APK:BareMetal and required
-  # by Server:Broker:MQTT's `Broker-SqlCapture`, which exits 1 while `bus_type`
-  # is missing. Before PLAN-999.01 nothing on the `up` path applied it: it was
-  # hand-applied on 2026-09-06 and again on 2026-09-07, and each time the next
-  # `down -v` threw it away and the capture restart-looped `unless-stopped`
-  # forever against a database that could never satisfy it.
-  #
-  # SO A NEW TABLE IS A ROW IN $SCHEMAS, NEVER A `docker exec`. A hand-apply
-  # cannot survive a volume recreation, and it is invisible to anybody reading
-  # this file to find out what is in the database.
-  #
-  # IT RUNS THE SCHEMA THROUGH PHP RATHER THAN THE mariadb CLIENT. The file is
-  # baked into this image already and pdo_mysql is already installed, so the
-  # alternative was a second image carrying a client binary to read a file it
-  # would need mounted — and the mount is the thing that cannot be written.
-  #
-  # restart: "no" — a one-shot that has finished its work has EXITED, and
-  # `unless-stopped` would restart it forever.
+  # IDEMPOTENT, which is what lets it run every time: every statement is
+  # CREATE TABLE IF NOT EXISTS, so it is a no-op against a live corpus and a
+  # full provision against an empty database. It is NOT the reset —
+  # SCAN/Web_Front/tools/api/init_db.php drops and recreates.
+  # THIS ONE-SHOT OWNS EVERY SCHEMA IN THIS DATABASE, INCLUDING ONES IT DID NOT
+  # AUTHOR: two stacks share `apkaudio` and only this one provisions it. The
+  # second schema is delta-capture.mariadb.sql, required by
+  # Server:Broker:MQTT Broker-SqlCapture, which exits 1 while bus_type is
+  # missing — before this, nothing on the `up` path applied it, so each
+  # hand-apply was thrown away by the next `down -v` and the capture
+  # restart-looped for ever against a database that could not satisfy it.
+  # ⚠️ SO A NEW TABLE IS A ROW IN $SCHEMAS, NEVER A `docker exec`: a hand-apply
+  #    cannot survive a volume recreation and is invisible to anybody reading
+  #    this file to find out what is in the database.
+  # IT RUNS THE SCHEMA THROUGH PHP rather than the mariadb client: the file is
+  # baked into this image and pdo_mysql is installed, so the alternative was a
+  # second image carrying a client binary to read a file it would need mounted.
+  # restart: "no" — a finished one-shot has EXITED, and unless-stopped would
+  # restart it for ever.
   schema-init:
     image: storage-php:local
     container_name: Storage-Schema-Init
@@ -260,7 +202,7 @@ services:
       - "${PORT:-8080}:80"
     restart: unless-stopped
     # nginx:alpine carries wget and nothing else that speaks HTTP; --spider is a
-    # HEAD against the portal's own root, so this fails if the config is broken
+    # HEAD against the portal own root, so this fails if the config is broken
     # or the document root is empty, not merely if the master process is alive.
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
@@ -270,16 +212,16 @@ services:
       start_period: 10s
     # service_healthy, not the bare list form: the bare form waits for the
     # container to be CREATED, which for mariadb is ~20s before it accepts a
-    # connection, and the portal came up over a database that was not there yet.
+    # connection, and the portal came up over a database that was not there.
     depends_on:
       mqtt:
         condition: service_healthy
       mariadb:
         condition: service_healthy
-      # Not for startup order — nginx starts fine without it — but so that
-      # `up` brings the tier that answers /api/* along with the tier that
-      # routes to it. A portal up without php 502s every endpoint, which is
-      # harder to read than the 404 it used to give.
+      # Not for startup order — nginx starts fine without it — but so `up`
+      # brings the tier that answers /api/* along with the tier that routes to
+      # it. A portal up without php 502s every endpoint, which is harder to
+      # read than the 404 it used to give.
       php:
         condition: service_healthy
 

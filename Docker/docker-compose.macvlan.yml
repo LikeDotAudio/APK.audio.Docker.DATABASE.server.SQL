@@ -1,132 +1,62 @@
 # APK.audio ecosystem portal — the LAN-address overlay.
-#
-#     sudo ./.apk.scripts/macvlan_shim.sh up            # once per boot, see WHY below
-#     docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.yml' \
-#                    -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.macvlan.yml' up -d
-#
+#     sudo ./.apk.scripts/macvlan_shim.sh up            # once per boot, see below
+#     docker compose -f '…/Docker/docker-compose.yml' \
+#                    -f '…/Docker/docker-compose.macvlan.yml' up -d
 #     mosquitto_sub -h 44.44.44.241 -t 'APK.audio/#' -v  # from ANY box on the LAN
-#     http://44.44.44.242/                               # the portal, port 80, no mapping
-#
-# ── WHAT THIS IS, AND WHAT DOCKER CANNOT DO ──────────────────────────────────
-#
-# The ask this answers is "give the containers DHCP addresses instead of local
-# ones". Half of that is available and half is not, and the half that is not is
-# the word DHCP:
-#
-#   A LAN-ROUTABLE ADDRESS      yes. `macvlan` gives a container its own MAC on
-#                               the parent NIC, so the switch sees it as another
-#                               machine and it answers on 44.44.44.x directly.
-#
-#   OBTAINED FROM YOUR ROUTER   no. None of Docker's bundled drivers run a DHCP
-#                               client. `ipam:` below is Docker's OWN allocator,
-#                               so the addresses here are static — assigned by
-#                               this file, not leased. Getting a real lease needs
-#                               either the unmaintained `docker-net-dhcp` plugin
-#                               or a `dhclient` running inside each container,
-#                               and both trade a fragile moving part for an
-#                               address that must not move anyway.
-#
-# So: reserve `ip_range` below OUT OF YOUR ROUTER'S DHCP POOL, and pin the two
-# addresses. A lease handed to a laptop inside this range is an address conflict
-# that presents as the broker intermittently vanishing, which is not a symptom
-# anybody traces back to a router setting.
-#
-# ── WHY THE CONTAINERS KEEP THEIR BRIDGE NIC TOO ─────────────────────────────
-#
-# A macvlan container CANNOT talk to its own parent host, and the host cannot
-# talk to it. That is a property of the hardware path, not a Docker setting: the
-# NIC does not loop a frame back up to itself. The usual fix is a shim macvlan
-# interface on the host — `.apk.scripts/macvlan_shim.sh` builds one — but this
-# overlay does not rely on it, because two things in this repository read the
-# stack over loopback and would go dark:
-#
-#   DockTor/SRC/docker scripts/verify.sh    probes 127.0.0.1 on 1883, 9001, 3306
-#   DockTor/SRC/docker scripts/endpoints.sh reads `docker port`, which is empty
-#                                          for a macvlan-only container
-#
-# So each service stays on the compose bridge AND gains a macvlan NIC. The host
-# keeps reaching it at localhost, the LAN reaches it at the address below, and
-# `endpoints.sh` — the one copy of the port table — stays honest. The shim is
-# then optional, and only for reaching a container AT its LAN address from this
-# box; `sudo ./.apk.scripts/macvlan_shim.sh up` if you want that.
-#
-# `endpoints.sh` DOES know the macvlan address, since 2026-09-04. It has no port
-# binding to read it out of — exactly as it has none for the host-networked
-# BareMetal node — so it takes a second discovery path for both: for a container
-# attached to a network whose DRIVER is `macvlan` it reads the IP back off
-# `docker inspect` and emits an extra row, `copy` and never `open`, with STATE
-# set by a real TCP connect rather than by the address existing. Unshimmed from
-# this host that reads `declared`, which is the honest answer. PLAN-305.01.
-#
-# The addresses below are still the DECLARATION, and this is still where they
-# are chosen. They are no longer the only place they can be READ.
-#
-# ── WHY THE PUBLISHED PORTS NARROW TO LOOPBACK ───────────────────────────────
-#
-# The base file publishes 1883, 9001 and 3306 on EVERY host interface, against a
-# broker config (`Server:Broker:MQTT/mosquitto_local.conf`) that binds 0.0.0.0 with
-# `allow_anonymous true` — the SECURITY NOTE at the top of the base file is
-# about exactly that. This overlay does not make that worse and does not fix it
-# either: it moves the LAN door from "every host interface" to "one address the
-# switch can see", which is one door instead of two, and leaves the port
-# mappings bound to 127.0.0.1 for the local tooling.
-#
-# THE BUS IS STILL OPEN ON 44.44.44.241. Publishing to
-# APK.audio/System/Protocols/visa/Device/+/+/+/Write executes that payload as
-# SCPI on real lab hardware, and a macvlan address is reachable by every machine
-# on the network rather than only by something already on this box. If this
-# stack is going onto a network you do not own, take the AUTHENTICATE exit the
-# base file spells out — `allow_anonymous false` + `password_file` + `acl_file`,
-# minted by `.apk.scripts/broker_credentials.sh` — BEFORE this overlay, not
-# after. Note that the config has to move too: the `mqtt` service reads a copy
-# COPYed into its image by Server:Broker:MQTT/Dockerfile.broker, and neither
-# credential file is in that image.
-#
-# `mariadb` is deliberately NOT on the macvlan network. Its root password
-# defaults to the literal `DEV.DB`, and a database is not a thing that needs a
-# LAN identity to do its job here — the portal reaches it as `mariadb:3306` over
-# the bridge. Its mapping narrows to loopback, which is a tightening over the
-# base file. The opt-in is commented out below; read this paragraph first.
-#
-# ── THE PARENT INTERFACE IS THE ONE THING THAT IS NOT PORTABLE ───────────────
-#
-# Defaults are this bench: `enp12s0`, host at 44.44.44.156/16, gateway
-# 44.44.44.1. Every one is overridable, and on any other box every one is wrong:
-#
+#     http://44.44.44.242/                               # the portal, port 80
+# WHAT DOCKER CAN AND CANNOT DO: macvlan gives a container its own MAC on the
+# parent NIC, so the switch sees another machine and it answers on 44.44.44.x
+# directly. It does NOT do DHCP — no bundled driver runs a client, so `ipam:`
+# below is Docker own allocator and these addresses are STATIC.
+# ⚠️ RESERVE `ip_range` OUT OF YOUR ROUTER DHCP POOL. A lease handed to a laptop
+#    inside this range is an address conflict that presents as the broker
+#    intermittently vanishing.
+# WHY THE CONTAINERS KEEP THEIR BRIDGE NIC TOO: a macvlan container cannot talk
+# to its own parent host and vice versa — a property of the hardware path, not a
+# setting. Two readers here go over loopback and would go dark (verify.sh probes
+# 127.0.0.1, endpoints.sh reads `docker port`, empty for macvlan-only), so each
+# service stays on the compose bridge AND gains a macvlan NIC. The shim is then
+# optional, and only for reaching a container AT its LAN address from this box.
+# endpoints.sh DOES know the macvlan address: for a container on a network whose
+# DRIVER is macvlan it reads the IP off docker inspect and emits an extra row,
+# `copy` and never `open`, with STATE from a real TCP connect. Unshimmed from
+# this host that reads `declared`, which is the honest answer.
+# WHY THE PUBLISHED PORTS NARROW TO LOOPBACK: the base file publishes 1883, 9001
+# and 3306 on every host interface against a broker that binds 0.0.0.0 with
+# allow_anonymous true. This overlay neither worsens nor fixes that — it moves
+# the LAN door from "every host interface" to one address the switch can see.
+# ⚠️ THE BUS IS STILL OPEN ON 44.44.44.241, and publishing to
+#    APK.audio/System/Protocols/visa/Device/+/+/+/Write executes SCPI on real
+#    hardware. Take the AUTHENTICATE exit the base file spells out BEFORE this
+#    overlay, not after — and note the config has to move too: the broker reads
+#    a copy COPYed into its image, and neither credential file is in it.
+# `mariadb` is deliberately NOT on the macvlan network: its root password
+# defaults to the literal DEV.DB, and the portal reaches it as mariadb:3306 over
+# the bridge. Its mapping narrows to loopback, a tightening over the base file.
+# THE PARENT INTERFACE IS THE ONE THING THAT IS NOT PORTABLE. Defaults are this
+# bench (enp12s0, host 44.44.44.156/16, gateway 44.44.44.1); every one is
+# overridable and on any other box every one is wrong:
 #     APK_LAN_PARENT=eth0 APK_LAN_SUBNET=192.168.1.0/24 \
 #     APK_LAN_GATEWAY=192.168.1.1 APK_LAN_RANGE=192.168.1.240/28 \
 #     APK_LAN_SHIM_IP=192.168.1.240 \
 #     APK_LAN_MQTT_IP=192.168.1.241 APK_LAN_PORTAL_IP=192.168.1.242 \
 #     docker compose -f ... -f ... up -d
-#
-# `ip_range` is a slice of `subnet`, not a second subnet. Verified rather than
-# assumed: a container pinned to 44.44.44.241 in this range comes up with
-# `inet 44.44.44.241/16 brd 44.44.255.255` and `default via 44.44.44.1` — the
-# SUBNET's mask and the real router, with the range bounding only what Docker
-# hands out on its own. So 44.44.44.240/28 is .240–.255 and none of those is a
-# broadcast address here, because the broadcast of a /16 is 44.44.255.255. On a
-# /24 LAN, .255 IS the broadcast: use .240/29, or stop at .254.
-#
-# Promiscuous mode on the parent was NOT needed on this bench — a probe
-# container on `enp12s0` reached the router with promisc off — but it is needed
-# on drivers that filter inbound frames by their own MAC, and a macvlan child
-# has a different one. `macvlan_shim.sh up` sets it. macvlan does not work at
-# all over most WiFi adapters or on cloud and virtualised NICs that enforce that
-# filtering in hardware; if the containers take addresses and nothing on the LAN
-# can ping them, that is the first thing to check and it is not fixable here.
-#
-# ── ONE MACVLAN NETWORK PER PARENT ───────────────────────────────────────────
-#
-# Compose creates this network as `apk-audio_lan` and owns its lifecycle. A
-# second stack cannot declare its own macvlan on the same parent — the driver
-# refuses the overlapping parent. If APK:audio:WebPortal ever wants a LAN
-# address too, this network becomes `external: true`, created once outside
-# compose, and both stacks join it. Do not copy this block into a second file.
-#
-# Requires Compose v2.24+ for the `!override` tag — `ports` merges by
-# concatenation, so an overlay that just restates a mapping ADDS a second one
-# rather than replacing it, and the base file's 0.0.0.0 binding survives.
-# ─────────────────────────────────────────────────────────────────────────────
+# `ip_range` is a slice of `subnet`, not a second subnet: a container pinned in
+# this range comes up with the SUBNET mask and the real router. 44.44.44.240/28
+# is .240-.255 and none is a broadcast here, because the broadcast of a /16 is
+# 44.44.255.255 — on a /24 LAN .255 IS the broadcast, so use .240/29 or stop at
+# .254.
+# Promiscuous mode on the parent was NOT needed on this bench but is needed on
+# drivers that filter inbound frames by their own MAC (a macvlan child has a
+# different one); macvlan_shim.sh up sets it. macvlan does not work at all over
+# most WiFi adapters or on cloud NICs that enforce that filtering in hardware.
+# ONE MACVLAN NETWORK PER PARENT: compose creates this as apk-audio_lan and owns
+# its lifecycle, and the driver refuses a second stack declaring its own macvlan
+# on the same parent. If another stack ever wants a LAN address, this network
+# becomes `external: true`, created once outside compose, and both join it.
+# Requires Compose v2.24+ for `!override`: `ports` merges by concatenation, so
+# an overlay that restates a mapping ADDS a second one and the base file
+# 0.0.0.0 binding survives.
 
 services:
   mqtt:
@@ -141,7 +71,6 @@ services:
   mariadb:
     # No `lan:` entry, on purpose — see the mariadb paragraph above. To opt in,
     # take the AUTHENTICATE exit on MARIADB_ROOT_PASSWORD first, then:
-    #
     #   networks:
     #     default:
     #     lan:
@@ -155,7 +84,7 @@ services:
       lan:
         ipv4_address: ${APK_LAN_PORTAL_IP:-44.44.44.242}
     # On the macvlan address the portal answers on 80 itself, with no mapping in
-    # front of it. The loopback mapping is kept so `${PORT:-8080}` still opens on
+    # front of it. The loopback mapping is kept so ${PORT:-8080} still opens on
     # this box and endpoints.sh still has a port to read.
     ports: !override
       - "127.0.0.1:${PORT:-8080}:80"
@@ -167,16 +96,16 @@ networks:
       parent: ${APK_LAN_PARENT:-enp12s0}
     ipam:
       config:
-        # THE NETWORK ADDRESS, NOT THE HOST'S. `44.44.44.0/16` is refused with
-        # "invalid subnet 44.44.44.0/16: it should be 44.44.0.0/16" — a good
-        # error, and the only one in this file that stops the stack outright.
+        # THE NETWORK ADDRESS, NOT THE HOST: 44.44.44.0/16 is refused with
+        # "invalid subnet 44.44.44.0/16: it should be 44.44.0.0/16" — the only
+        # error in this file that stops the stack outright.
         - subnet: ${APK_LAN_SUBNET:-44.44.0.0/16}
           gateway: ${APK_LAN_GATEWAY:-44.44.44.1}
-          # RESERVE THIS OUT OF THE ROUTER'S DHCP POOL. See the top of the file.
+          # RESERVE THIS OUT OF THE ROUTER DHCP POOL. See the top of the file.
           ip_range: ${APK_LAN_RANGE:-44.44.44.240/28}
           aux_addresses:
-            # Held back from Docker's allocator so `macvlan_shim.sh` can put it
-            # on the host. Without this reservation the first container without
-            # a pinned `ipv4_address` takes the shim's address, and the symptom
-            # is the host losing the one path it has to the macvlan network.
+            # Held back from Docker allocator so macvlan_shim.sh can put it on
+            # the host. Without the reservation the first container without a
+            # pinned ipv4_address takes the shim address, and the symptom is the
+            # host losing its one path to the macvlan network.
             host-shim: ${APK_LAN_SHIM_IP:-44.44.44.240}
