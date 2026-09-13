@@ -54,6 +54,7 @@ COPY APK:DOCKERS/APK:BareMetal/SRC/ /usr/share/nginx/html/APK:BareMetal/
 # enumerated-allowlist option was not taken: a hand-maintained list of 48 files
 # targets is the staleness whole-directory COPY exists to avoid.
 COPY APK:DOCKERS/APK:audio:WebPortal/SRC/APK:Softapps/ /usr/share/nginx/html/APK:Softapps/
+COPY APK:DOCKERS/DockTor/SRC/manager/web/ /usr/share/nginx/html/manager/
 
 # Legacy route aliases for Nginx static serving (/FrontEnd, /engine, /BareMetal, /Documentation)
 RUN ln -s /usr/share/nginx/html/APK:FrontEnd /usr/share/nginx/html/FrontEnd && \
