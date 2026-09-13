@@ -123,7 +123,7 @@ services:
   php:
     build:
       context: "../../.."                                             # repo root
-      dockerfile: "APK:DOCKERS/Server:Storage:SQL database/Docker/Dockerfile.php"
+      dockerfile: "APK:DOCKERS/DATABASE:server:SQL/Docker/Dockerfile.php"
     image: storage-php:local
     container_name: Storage-PHP
     restart: unless-stopped
@@ -195,7 +195,7 @@ services:
   apk-audio:
     build:
       context: "../../.."                            # repo root
-      dockerfile: "APK:DOCKERS/Server:Storage:SQL database/Docker/Dockerfile"   # relative to repo root
+      dockerfile: "APK:DOCKERS/DATABASE:server:SQL/Docker/Dockerfile"   # relative to repo root
     image: storage-portal:local
     container_name: Storage-Portal
     ports:
