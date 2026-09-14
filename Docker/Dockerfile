@@ -37,9 +37,9 @@ COPY README.md /usr/share/nginx/html/README.md
 COPY APK:Documentation/ /usr/share/nginx/html/APK:Documentation/
 # index.html only link is ./APK%3AOS/index.html — without this the portal serves
 # a landing page whose one navigation target 404s.
-COPY APK:DOCKERS/APK:audio:WebPortal/SRC/APK:OS/ /usr/share/nginx/html/APK:OS/
+COPY APK:DOCKERS/APK:audio:WebPortal/APK:OS/ /usr/share/nginx/html/APK:OS/
 # Successor to the old `COPY apps/` — the application trees were renamed.
-COPY APK:DOCKERS/APK:audio:WebPortal/SRC/APK:FrontEnd/ /usr/share/nginx/html/APK:FrontEnd/
+COPY APK:DOCKERS/APK:audio:WebPortal/APK:FrontEnd/ /usr/share/nginx/html/APK:FrontEnd/
 COPY APK:DOCKERS/APK:BareMetal/SRC/ /usr/share/nginx/html/APK:BareMetal/
 
 # The Soft Apps the desktop tiles open. Without this the portal is a shell whose
@@ -53,8 +53,8 @@ COPY APK:DOCKERS/APK:BareMetal/SRC/ /usr/share/nginx/html/APK:BareMetal/
 # __pycache__/.venv/*.log) what reaches the daemon is 634 MB. The
 # enumerated-allowlist option was not taken: a hand-maintained list of 48 files
 # targets is the staleness whole-directory COPY exists to avoid.
-COPY APK:DOCKERS/APK:audio:WebPortal/SRC/APK:Softapps/ /usr/share/nginx/html/APK:Softapps/
-COPY APK:DOCKERS/DockTor/SRC/manager/web/ /usr/share/nginx/html/manager/
+COPY APK:DOCKERS/APK:audio:WebPortal/APK:Softapps/ /usr/share/nginx/html/APK:Softapps/
+COPY APK:DOCKERS/APK:docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
 
 # Legacy route aliases for Nginx static serving (/FrontEnd, /engine, /BareMetal, /Documentation)
 RUN ln -s /usr/share/nginx/html/APK:FrontEnd /usr/share/nginx/html/FrontEnd && \
@@ -72,7 +72,7 @@ RUN ln -s /usr/share/nginx/html/APK:FrontEnd /usr/share/nginx/html/FrontEnd && \
 # parse outright with "unexpected end of statement while looking for matching
 # double-quote", because the parser splits on whitespace before it considers
 # the quotes.
-COPY ["APK:DOCKERS/Server:Storage:SQL database/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]
+COPY ["APK:DOCKERS/DATABASE:server:SQL/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]
 
 # WHEN THIS IMAGE WAS BUILT, so the app plane can say so.
 # APK:OS reaches this image by COPY, so the tree nginx serves is a photograph of
