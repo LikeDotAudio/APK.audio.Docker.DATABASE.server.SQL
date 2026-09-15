@@ -62,6 +62,10 @@ services:
       # volume is load-bearing — remove it and every retained document on the
       # house broker is lost on every `up`.
       - broker-data:/mosquitto/data
+      # LOGGER STORAGE: APK:Documentation/LOGS on the host.
+      - apk-audio-logs:/logs
+    environment:
+      APKAUDIO_LOG_DIR: /logs/Storage-Broker
     healthcheck:
       # A LIVE ROUND TRIP, not a port probe: the failure this stack had was a
       # broker whose process was up and whose every CONNECT was refused, so
@@ -86,8 +90,10 @@ services:
       MARIADB_DATABASE: ${MARIADB_DATABASE:-apkaudio}
       MARIADB_USER: ${MARIADB_USER:-apkaudio}
       MARIADB_PASSWORD: ${MARIADB_PASSWORD:-DEV.DB}
+      APKAUDIO_LOG_DIR: /logs/Storage-MariaDB
     volumes:
       - mariadb-data:/var/lib/mysql
+      - apk-audio-logs:/logs
       # NO /docker-entrypoint-initdb.d MOUNT, and not by taste: a bind of this
       # repository CANNOT BE WRITTEN here — the source carries two colons and
       # compose renders even the long `type: bind` form back into a
@@ -123,7 +129,7 @@ services:
   php:
     build:
       context: "../../.."                                             # repo root
-      dockerfile: "APK:DOCKERS/DATABASE:server:SQL/Docker/Dockerfile.php"
+      dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.php"
     image: storage-php:local
     container_name: Storage-PHP
     restart: unless-stopped
@@ -137,6 +143,9 @@ services:
       SCAN_DB_NAME: ${MARIADB_DATABASE:-apkaudio}
       SCAN_DB_USER: ${MARIADB_USER:-apkaudio}
       SCAN_DB_PASS: ${MARIADB_PASSWORD:-DEV.DB}
+      APKAUDIO_LOG_DIR: /logs/Storage-PHP
+    volumes:
+      - apk-audio-logs:/logs
     # service_healthy: php-fpm does not connect at startup, but a first request
     # against a server still replaying InnoDB logs answers 503, and the shell
     # caches that as "the database is not there".
@@ -185,6 +194,9 @@ services:
       SCAN_DB_NAME: ${MARIADB_DATABASE:-apkaudio}
       SCAN_DB_USER: ${MARIADB_USER:-apkaudio}
       SCAN_DB_PASS: ${MARIADB_PASSWORD:-DEV.DB}
+      APKAUDIO_LOG_DIR: /logs/Storage-Schema-Init
+    volumes:
+      - apk-audio-logs:/logs
     depends_on:
       mariadb:
         condition: service_healthy
@@ -195,11 +207,15 @@ services:
   apk-audio:
     build:
       context: "../../.."                            # repo root
-      dockerfile: "APK:DOCKERS/DATABASE:server:SQL/Docker/Dockerfile"   # relative to repo root
+      dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile"   # relative to repo root
     image: storage-portal:local
     container_name: Storage-Portal
     ports:
       - "${PORT:-8080}:80"
+    environment:
+      APKAUDIO_LOG_DIR: /logs/Storage-Portal
+    volumes:
+      - apk-audio-logs:/logs
     restart: unless-stopped
     # nginx:alpine carries wget and nothing else that speaks HTTP; --spider is a
     # HEAD against the portal own root, so this fails if the config is broken
@@ -230,4 +246,8 @@ volumes:
     name: apk-audio_broker-data
   mariadb-data:
     name: apk-audio_mariadb-data
+  # LOGGER STORAGE — owned by DATABSE:volume:Log STORAGE, which is up first.
+  apk-audio-logs:
+    name: apk-audio-logs
+    external: true
 
