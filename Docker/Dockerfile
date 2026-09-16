@@ -1,5 +1,5 @@
 # Root Dockerfile for the APK.audio ecosystem portal (nginx over static trees).
-#   docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.yml' up
+#   docker compose -f 'APK:PODS/Server:Storage:SQL database/Docker/docker-compose.yml' up
 # ⚠️ The build context is the REPO ROOT (`context: ../..`), so every COPY below
 #    is repo-root-relative. The context trim could not move here with the rest of
 #    the docker config: docker reads it as <context>/.dockerignore, so it stays

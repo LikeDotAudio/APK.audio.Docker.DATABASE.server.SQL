@@ -12,12 +12,12 @@
 # `desktopfit` and `shots` lanes do: a developer without Docker is not the
 # person to tell about it.
 #
-#   ./APK:DOCKERS/Server:Storage:SQL database/SRC/APK:API/tests/run.sh
+#   ./APK:PODS/Server:Storage:SQL database/SRC/APK:API/tests/run.sh
 set -uo pipefail
 
 API_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "$API_DIR/../../../.." && pwd)"
-SCHEMA="$REPO_ROOT/APK:DOCKERS/APK:BareMetal/SRC/Core/SQL/schema/delta-capture.mariadb.sql"
+SCHEMA="$REPO_ROOT/APK:PODS/APK:BareMetal/SRC/Core/SQL/schema/delta-capture.mariadb.sql"
 DB=apkapi-test-db
 
 if ! command -v docker >/dev/null 2>&1; then

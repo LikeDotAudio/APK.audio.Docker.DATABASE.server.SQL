@@ -1,5 +1,5 @@
 # APK.audio ecosystem root stack — broker, MariaDB, PHP tier, portal.
-#     docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d
+#     docker compose -f 'APK:PODS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d
 #
 # ⚠️ SECURITY — read before changing a port mapping, and before starting this
 #    stack on a network you do not own.

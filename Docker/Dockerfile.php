@@ -1,5 +1,5 @@
 # The stack PHP tier — php-fpm behind the portal nginx, and nothing else.
-#   docker compose -f 'APK:DOCKERS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d --build
+#   docker compose -f 'APK:PODS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d --build
 # WHY IT EXISTS: Storage-Portal is nginx:alpine over static trees, and SCAN three
 # endpoints are copied into that document root by Vite publicDir. nginx with no
 # PHP handler serves a .php file as BYTES — the browser got source text back,
