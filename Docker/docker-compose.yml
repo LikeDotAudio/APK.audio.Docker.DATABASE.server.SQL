@@ -145,11 +145,13 @@ services:
     container_name: Storage-PHP
     restart: unless-stopped
     environment:
-      # `mariadb`, the service name — NOT localhost: PHP and the database are
-      # two containers, so this container loopback has nothing on it. The three
-      # SCAN endpoints fall back to the cPanel tier localhost literals when
-      # these are unset, which is what happens on the shared host.
-      SCAN_DB_HOST: mariadb
+      # `sql-proxy`, the redundant cluster (DATABASE:cluster:SQL) — NOT
+      # localhost: PHP and the database are separate containers, so this
+      # container's loopback has nothing on it. It was `mariadb`, the service
+      # below, until 2026-09-17; set SCAN_DB_HOST=mariadb to read that again.
+      # The three SCAN endpoints fall back to the cPanel tier localhost literals
+      # when these are unset, which is what happens on the shared host.
+      SCAN_DB_HOST: ${SCAN_DB_HOST:-sql-proxy}
       SCAN_DB_PORT: 3306
       SCAN_DB_NAME: ${MARIADB_DATABASE:-apkaudio}
       SCAN_DB_USER: ${MARIADB_USER:-apkaudio}
