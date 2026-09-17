@@ -32,7 +32,7 @@
 # password defaulting to the literal `DEV.DB`.
 
 # ONE PROJECT FOR FOUR STACKS: `apk-audio` is also the project in
-# Server:Broker:MQTT/, APK:BareMetal/ and APK:audio:WebPortal/, so the
+# Server:Broker:MQTT/, APK:BareMetal/ and the portal broker (DATABUS:Broker:MQTT), so the
 # ecosystem containers clump as one group. NMOS deliberately does not join.
 # ⚠️ EVERY NAMED VOLUME CARRIES AN EXPLICIT `name:`, which is what makes the
 #    shared project safe: compose prefixes a volume key with the project, so

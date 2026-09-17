@@ -18,7 +18,8 @@ LABEL description="APK.audio — Master Suite & Ecosystem Portal Container"
 # 2026-09-03 and this line did not follow it, so the stack came down and did not
 # come back up. The page is a redirect into ./APK%3AOS/index.html, which the COPY
 # below puts at the same level, so it must land at the html ROOT.
-COPY APK:PODS/POD:APK/APK:audio:WebPortal/SRC/index.html /usr/share/nginx/html/index.html
+# The WebPortal repository is APK:web:Static now, its content under SRC/.
+COPY APK:PODS/POD:APK/APK:web:Static/SRC/index.html /usr/share/nginx/html/index.html
 
 # THE PORTAL OWN STATUS URL, at /status.html — a root document, not a tree, and
 # the RUN at the foot of this file writes the status.json it reads.
@@ -26,7 +27,8 @@ COPY APK:PODS/POD:APK/APK:audio:WebPortal/SRC/index.html /usr/share/nginx/html/i
 # exactly one had an address that answered "are you well". nginx answers "are
 # you there", and 200 over a tree copied out of a three-week-old build is that
 # same 200. The page states which build.
-COPY APK:PODS/POD:APK/APK:audio:WebPortal/SRC/status.html /usr/share/nginx/html/status.html
+# With the launcher now: SRC/launcher/status.html.
+COPY APK:PODS/POD:APK/APK:web:Static/SRC/launcher/status.html /usr/share/nginx/html/status.html
 
 COPY README.md /usr/share/nginx/html/README.md
 # ARCHITECTURE.md and the audits live in here now. The reorg renamed
@@ -37,9 +39,9 @@ COPY README.md /usr/share/nginx/html/README.md
 COPY APK:Documentation/ /usr/share/nginx/html/APK:Documentation/
 # index.html only link is ./APK%3AOS/index.html — without this the portal serves
 # a landing page whose one navigation target 404s.
-COPY APK:PODS/POD:APK/APK:audio:WebPortal/APK:OS/ /usr/share/nginx/html/APK:OS/
+COPY APK:PODS/POD:APK/APK:web:Static/SRC/APK:OS/ /usr/share/nginx/html/APK:OS/
 # Successor to the old `COPY apps/` — the application trees were renamed.
-COPY APK:PODS/POD:APK/APK:audio:WebPortal/APK:FrontEnd/ /usr/share/nginx/html/APK:FrontEnd/
+COPY APK:PODS/POD:APK/APK:web:Static/SRC/APK:FrontEnd/ /usr/share/nginx/html/APK:FrontEnd/
 COPY APK:PODS/POD:APK/APK:BareMetal/SRC/ /usr/share/nginx/html/APK:BareMetal/
 
 # The Soft Apps the desktop tiles open. Without this the portal is a shell whose
@@ -53,7 +55,7 @@ COPY APK:PODS/POD:APK/APK:BareMetal/SRC/ /usr/share/nginx/html/APK:BareMetal/
 # __pycache__/.venv/*.log) what reaches the daemon is 634 MB. The
 # enumerated-allowlist option was not taken: a hand-maintained list of 48 files
 # targets is the staleness whole-directory COPY exists to avoid.
-COPY APK:PODS/POD:APK/APK:audio:WebPortal/APK:Softapps/ /usr/share/nginx/html/APK:Softapps/
+COPY APK:PODS/POD:APK/APK:web:Static/SRC/APK:Softapps/ /usr/share/nginx/html/APK:Softapps/
 # ⚠️ `APK:Docktor`, WITH THE PREFIX. This line said `APK:PODS/Docktor` — a
 # directory that does not exist — so the whole SQL/portal stack failed its build
 # on `"/APK:PODS/Docktor/SRC/manager/web": not found`, AFTER copying 634 MB of
