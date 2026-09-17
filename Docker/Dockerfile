@@ -54,7 +54,12 @@ COPY APK:PODS/POD:APK/APK:BareMetal/SRC/ /usr/share/nginx/html/APK:BareMetal/
 # enumerated-allowlist option was not taken: a hand-maintained list of 48 files
 # targets is the staleness whole-directory COPY exists to avoid.
 COPY APK:PODS/POD:APK/APK:audio:WebPortal/APK:Softapps/ /usr/share/nginx/html/APK:Softapps/
-COPY APK:PODS/Docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
+# ⚠️ `APK:Docktor`, WITH THE PREFIX. This line said `APK:PODS/Docktor` — a
+# directory that does not exist — so the whole SQL/portal stack failed its build
+# on `"/APK:PODS/Docktor/SRC/manager/web": not found`, AFTER copying 634 MB of
+# context. The tool's own folder is the one path in this file that is not under
+# a POD:, which is exactly why it was the one that got missed.
+COPY APK:PODS/APK:Docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
 
 # Legacy route aliases for Nginx static serving (/FrontEnd, /engine, /BareMetal, /Documentation)
 RUN ln -s /usr/share/nginx/html/APK:FrontEnd /usr/share/nginx/html/FrontEnd && \

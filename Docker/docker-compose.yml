@@ -46,7 +46,12 @@ services:
     # BUILT, not pulled: the config is COPYed in rather than bind-mounted, so
     # the broker carries it through a reboot with no host path to go missing.
     build:
-      context: "../../Server:Broker:MQTT/SRC"
+      # ⚠️ A CONTEXT IN ANOTHER STACK, so it carries that stack's move as well
+      # as this one's: the broker is `DATABUS:Broker:MQTT` under POD:databus
+      # now, and from here that is three rungs up rather than two. It read
+      # `../../Server:Broker:MQTT/SRC` and compose reported
+      # `unable to prepare context: path .../POD:database/Server:Broker:MQTT/SRC not found`.
+      context: "../../../POD:databus/DATABUS:Broker:MQTT/SRC"
       dockerfile: ../Docker/Dockerfile.broker
     image: storage-broker:local
     container_name: Storage-Broker
@@ -128,7 +133,13 @@ services:
   # editing an endpoint needs `up -d --build`, never a bare restart.
   php:
     build:
-      context: "../../.."                                             # repo root
+      # ⚠️ FOUR `..`, NOT THREE. This file now sits at
+      # APK:PODS/POD:<pod>/<stack>/Docker/, one rung deeper than when it was
+      # written, so `../../..` stopped being the checkout root and became
+      # APK:PODS — and the repo-root-relative dockerfile path below was then
+      # resolved under it, which is the `lstat .../APK:PODS/APK:PODS` every
+      # mount of this stack failed on.
+      context: "../../../.."                                             # repo root
       dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.php"
     image: storage-php:local
     container_name: Storage-PHP
@@ -185,6 +196,13 @@ services:
   # restart it for ever.
   schema-init:
     image: storage-php:local
+    # ⚠️ THIS SERVICE HAS NO `build:` AND MUST NOT PULL. The image is the one the
+    #    `php` service above builds, and the tag is local-only — so compose, not
+    #    finding it on the host, went to the registry and the whole `up` failed
+    #    with `pull access denied for storage-php, repository does not exist`.
+    #    `never` makes the depends_on below the only way this image arrives:
+    #    php builds it, then this runs from it.
+    pull_policy: never
     container_name: Storage-Schema-Init
     restart: "no"
     command: ["php", "/opt/apk/apply-schema.php"]
@@ -206,7 +224,13 @@ services:
   # 4. APK.audio Web Shell & Portal
   apk-audio:
     build:
-      context: "../../.."                            # repo root
+      # ⚠️ FOUR `..`, NOT THREE. This file now sits at
+      # APK:PODS/POD:<pod>/<stack>/Docker/, one rung deeper than when it was
+      # written, so `../../..` stopped being the checkout root and became
+      # APK:PODS — and the repo-root-relative dockerfile path below was then
+      # resolved under it, which is the `lstat .../APK:PODS/APK:PODS` every
+      # mount of this stack failed on.
+      context: "../../../.."                            # repo root
       dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile"   # relative to repo root
     image: storage-portal:local
     container_name: Storage-Portal
