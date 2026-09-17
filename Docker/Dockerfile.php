@@ -43,7 +43,7 @@ EXPOSE 9000
 # scripts, one of which drops every table in the corpus — outside publicDir on
 # purpose and outside this image for the same reason. The nginx endpoint
 # whitelist is the second half, and neither half is sufficient alone.
-COPY APK:PODS/POD:APK/APK:audio:WebPortal/APK:Softapps/Scanalyzer.Like.audio/Web_Front/public/api/ /srv/scan-api/
+COPY APK:PODS/POD:APK/APK:web:Static/SRC/APK:Softapps/Scanalyzer.Like.audio/Web_Front/public/api/ /srv/scan-api/
 
 # This stack own routes — /api/db/tables and /api/db/query, behind the shell
 # Database Browser — plus the lib they share and the schema applier.
