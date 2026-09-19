@@ -43,7 +43,7 @@ EXPOSE 9000
 # scripts, one of which drops every table in the corpus — outside publicDir on
 # purpose and outside this image for the same reason. The nginx endpoint
 # whitelist is the second half, and neither half is sufficient alone.
-COPY APK:PODS/POD:APK/APK:web:Static/SRC/APK:Softapps/Scanalyzer.Like.audio/Web_Front/public/api/ /srv/scan-api/
+COPY APK:PODS/POD:APK_THIN/APK:Softapps/SCANALYZER_SUITE/Scanalyzer.Like.audio/Web_Front/public/api/ /srv/scan-api/
 
 # This stack own routes — /api/db/tables and /api/db/query, behind the shell
 # Database Browser — plus the lib they share and the schema applier.
@@ -60,7 +60,7 @@ COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/schema.scanalyzer.mariadb.s
 # both times the next volume threw it away and the capture restart-looped. The
 # build context is the repo root, so the BareMetal path is reachable without a
 # second copy to drift.
-COPY ["APK:PODS/POD:APK/APK:BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql", "/opt/apk/delta-capture.mariadb.sql"]
+COPY ["APK:PODS/POD:APK_THICK/APK:BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql", "/opt/apk/delta-capture.mariadb.sql"]
 RUN mv /srv/apk-api/bin/apply-schema.php /opt/apk/apply-schema.php && rmdir /srv/apk-api/bin
 
 # Fail the BUILD, not the first request, on a syntax error in any endpoint:
