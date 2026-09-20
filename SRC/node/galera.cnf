@@ -1,0 +1,49 @@
+# DATABASE:cluster:SQL — what every Galera node runs with.
+#
+# BAKED INTO THE IMAGE (Dockerfile.node COPYs it to conf.d/60-galera.cnf), so a
+# change here needs `up -d --build`. The per-node half — cluster address, node
+# name, buffer pool, gcache, the SST credential — is written at start by
+# galera-start.sh into conf.d/70-node.cnf, because it comes from the environment.
+#
+# Every setting below was run through the proof in
+# APK:Documentation/🔍Audits/Cosmos DB.md §6.3. Do not drop one without reading
+# why it is there.
+
+[mariadbd]
+# Galera replicates ROW events and nothing else. STATEMENT or MIXED is refused.
+binlog_format                  = ROW
+default_storage_engine         = InnoDB
+# Interleaved auto-increment locking. The scanalyzer tables use AUTO_INCREMENT;
+# mode 1 can deadlock certification across nodes, mode 2 cannot.
+innodb_autoinc_lock_mode       = 2
+# 2, not 1: a commit is durable because it was CERTIFIED on the other nodes
+# before it returned, not because this node fsynced its redo log. Losing the
+# last second of one node's log is repaired by IST from its peers.
+innodb_flush_log_at_trx_commit = 2
+# ProxySQL's Galera monitor reads wsrep status through performance_schema.
+performance_schema             = ON
+# A capture batch is up to 100 rows per statement and a single ConnectionMap
+# value has been measured at 210 KB. 64M is the ProxySQL default as well, so
+# the two never disagree about what fits.
+max_allowed_packet             = 64M
+
+wsrep_on                       = ON
+wsrep_provider                 = /usr/lib/galera/libgalera_smm.so
+wsrep_cluster_name             = apk-sql
+# mariabackup, not rsync: the donor keeps serving while it streams. rsync
+# blocks the donor for the whole copy.
+wsrep_sst_method               = mariabackup
+wsrep_slave_threads            = 4
+
+# NO BINLOGS. They were on, kept 3 days, for point-in-time recovery — and at the
+# bench's write rate they were ~650 MB an HOUR per node: 2.9 GB of a 6.7 GB
+# datadir five hours after first boot, on course for ~45 GB each (measured
+# 2026-09-17). Galera does not need them to replicate (it certifies write-sets
+# through gcache, not the binlog), and mariabackup SST does not read them.
+# The owner's call, 2026-09-17: recovery is the last nightly backup (SQL-Backup,
+# backup.sh), not a replay to the second. If point-in-time recovery comes back,
+# it comes back WITH a short expiry and max_binlog_size, never with days.
+# binlog_format above stays: it is Galera's replication format, not a log.
+# ⚠️ skip-log-bin, NOT `log_bin = OFF`: log_bin takes a BASENAME, so "OFF" would
+#    switch binlogs on and name the files OFF.000001.
+skip-log-bin

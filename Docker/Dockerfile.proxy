@@ -1,0 +1,17 @@
+# DATABASE:cluster:SQL — SQL-Proxy, ProxySQL with its config baked in.
+#   docker compose -f 'APK:PODS/POD:database/DATABASE:cluster:SQL/Docker/docker-compose.yml' up -d --build sql-proxy
+#
+# PROXYSQL, NOT MAXSCALE: MaxScale is BSL-licensed and its free grant covers
+# fewer than three database servers in production. This cluster has three.
+#
+# Build context is SRC/proxy — the recipe needs two small files and nothing else.
+FROM proxysql/proxysql:2.7.3
+
+LABEL maintainer="Anthony P. Kuzub <4483@apkaudio.com>"
+LABEL description="APK.audio — ProxySQL in front of the Galera cluster (DATABASE:cluster:SQL)"
+
+COPY ["proxysql.cnf.template", "/opt/apk/proxysql.cnf.template"]
+COPY ["proxysql-start.sh", "/usr/local/bin/proxysql-start.sh"]
+RUN chmod 755 /usr/local/bin/proxysql-start.sh && bash -n /usr/local/bin/proxysql-start.sh
+
+ENTRYPOINT ["/usr/local/bin/proxysql-start.sh"]

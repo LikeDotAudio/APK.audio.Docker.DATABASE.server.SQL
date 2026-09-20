@@ -1,156 +1,210 @@
-# APK.audio ecosystem root stack — broker, MariaDB, PHP tier, portal.
-#     docker compose -f 'APK:PODS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d
+# DATABASE:server:SQL — Consolidated SQL Database Server & Storage Web Tier.
 #
-# ⚠️ SECURITY — read before changing a port mapping, and before starting this
-#    stack on a network you do not own.
-# Every port below is published on ALL host interfaces, against a broker config
-# that binds 0.0.0.0 with `allow_anonymous true`. Those two are a PAIR, and only
-# the bind was ever a control.
-# What that costs: the bus is not a passive transport. Publishing to
-# APK.audio/System/Protocols/visa/Device/+/+/+/Write makes the orchestrator
-# execute that payload as SCPI on real lab hardware, with no credential.
-# Two whole exits and no half of one:
-#   CONFINE       prefix both broker mappings with 127.0.0.1: AND leave
-#                 allow_anonymous true. Both halves, or neither.
-#   AUTHENTICATE  keep the LAN bind and turn on all of: allow_anonymous false,
-#                 a password_file, an acl_file, and a credential per client. The
-#                 worked version exists — Server:Broker:MQTT/SRC/mosquitto.conf,
-#                 acl.example, .apk.scripts/broker_credentials.sh (mints into
-#                 .rig/, gitignored), and contracts/rust/src/broker_auth.rs (how
-#                 an agent reads them: from the ENVIRONMENT, never a config.ini,
-#                 because those are published to the bus retained).
-# THE BROKER CONFIG IS BAKED INTO AN IMAGE, NOT MOUNTED (Dockerfile.broker COPYs
-# mosquitto_local.conf). Two consequences: editing the .conf needs a `--build`
-# up, not a restart; and adding password_file/acl_file to that config alone
-# makes the broker exit at startup, because no passwd or acl file is copied
-# beside it — the AUTHENTICATE exit is three files, not one.
-# It was a bind of /tmp/apk_mqtt_config/mosquitto.conf until 2026-09-04. /tmp is
-# cleared on reboot and the daemon CREATES a missing bind source as a root-owned
-# directory, so the broker came back with a directory over its config, refused
-# every connection on 1883, and only `sudo rm -rf` cleared it.
-# Also here, same shape: mariadb publishes 3306 on every interface with a root
-# password defaulting to the literal `DEV.DB`.
-
-# ONE PROJECT FOR FOUR STACKS: `apk-audio` is also the project in
-# Server:Broker:MQTT/, APK:BareMetal/ and the portal broker (DATABUS:Broker:MQTT), so the
-# ecosystem containers clump as one group. NMOS deliberately does not join.
-# ⚠️ EVERY NAMED VOLUME CARRIES AN EXPLICIT `name:`, which is what makes the
-#    shared project safe: compose prefixes a volume key with the project, so
-#    folding four projects into one would have re-pointed mariadb-data at a
-#    fresh empty volume and silently lost the database.
+# Robust, unified MariaDB architecture behind ProxySQL with schema one-shot,
+# nightly hot backup, Scanalyzer PHP API, and web portal.
+#
+# ARCHITECTURE:
+#   ProxySQL is ALWAYS the front door (`sql-proxy:3306` on Docker bridge, and
+#   `127.0.0.1:3306` on the host). All ecosystem clients connect to sql-proxy:3306.
+#
+# MODES:
+#   1. 'PROXY 1 server' (Default): ProxySQL in front of 1 MariaDB server (SQL-Node-1).
+#      Fast, lightweight, ideal for development.
+#      docker compose -f 'APK:PODS/POD:database/DATABASE:server:SQL/Docker/docker-compose.yml' up -d
+#
+#   2. 'PROXY 3 cluster': ProxySQL in front of 3 MariaDB Galera nodes (SQL-Node-1..3).
+#      High availability, synchronous replication, automatic failover.
+#      docker compose -f 'APK:PODS/POD:database/DATABASE:server:SQL/Docker/docker-compose.yml' --profile cluster up -d
+#      (or set COMPOSE_PROFILES=cluster and SQL_CLUSTER_MODE=cluster in environment)
+#
+# DIAGNOSTICS & STATUS:
+#   docker exec SQL-Backup cluster-status.sh
 name: apk-audio
 
-services:
-  # 1. MQTT House Broker (Always running, used for mirroring and local testing)
-  mqtt:
-    # BUILT, not pulled: the config is COPYed in rather than bind-mounted, so
-    # the broker carries it through a reboot with no host path to go missing.
-    build:
-      # ⚠️ A CONTEXT IN ANOTHER STACK, so it carries that stack's move as well
-      # as this one's: the broker is `DATABUS:Broker:MQTT` under POD:databus
-      # now, and from here that is three rungs up rather than two. It read
-      # `../../Server:Broker:MQTT/SRC` and compose reported
-      # `unable to prepare context: path .../POD:database/Server:Broker:MQTT/SRC not found`.
-      context: "../../../POD:databus/DATABUS:Broker:MQTT/SRC"
-      dockerfile: ../Docker/Dockerfile.broker
-    image: storage-broker:local
-    container_name: Storage-Broker
-    restart: always
-    # Published on EVERY host interface, against a broker that binds 0.0.0.0
-    # with allow_anonymous true. See the SECURITY note at the top.
-    ports:
-      - "1883:1883"   # Native MQTT
-      - "9001:9001"   # MQTT WebSockets (Browser)
-    volumes:
-      # WHERE THE RETAINED TREE SURVIVES A RESTART: mosquitto_local.conf sets
-      # persistence true and persistence_location /mosquitto/data/, so this
-      # volume is load-bearing — remove it and every retained document on the
-      # house broker is lost on every `up`.
-      - broker-data:/mosquitto/data
-      # LOGGER STORAGE: APK:Documentation/LOGS on the host.
-      - apk-audio-logs:/logs
-    environment:
-      APKAUDIO_LOG_DIR: /logs/Storage-Broker
-    healthcheck:
-      # A LIVE ROUND TRIP, not a port probe: the failure this stack had was a
-      # broker whose process was up and whose every CONNECT was refused, so
-      # docker ps read healthy while the bus was dead. -W, not timeout+SIGTERM:
-      # mosquitto_sub loses buffered output when killed, so a working
-      # subscriber then reports nothing.
-      test: ["CMD", "mosquitto_sub", "-h", "localhost", "-t", "$$SYS/#", "-C", "1", "-W", "3"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
+x-sql-env: &sql-env
+  SQL_CLUSTER_MODE: ${SQL_CLUSTER_MODE:-single}
+  SQL_CLUSTER_PEERS: ${SQL_CLUSTER_PEERS:-}
+  SQL_CLUSTER_DATABASE: ${MARIADB_DATABASE:-apkaudio}
+  SQL_CLUSTER_APP_USER: ${MARIADB_USER:-apkaudio}
+  SQL_CLUSTER_APP_PASSWORD: ${MARIADB_PASSWORD:-DEV.DB}
+  SQL_CLUSTER_MONITOR_PASSWORD: ${SQL_CLUSTER_MONITOR_PASSWORD:-DEV.DB.monitor}
+  SQL_CLUSTER_BACKUP_PASSWORD: ${SQL_CLUSTER_BACKUP_PASSWORD:-DEV.DB.backup}
+  SQL_CLUSTER_PROXY_STATS_PASSWORD: ${SQL_CLUSTER_PROXY_STATS_PASSWORD:-DEV.DB.stats}
 
-  # 2. Local MariaDB Database (For testing, data migration, and mirroring)
-  mariadb:
-    image: mariadb:11.4
-    container_name: Storage-MariaDB
-    restart: unless-stopped
-    ports:
-      - "3306:3306"
+x-sql-node: &sql-node
+  build:
+    context: "../../../.."
+    dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.node"
+  image: sql-cluster-node:local
+  restart: unless-stopped
+  stop_grace_period: 2m
+  healthcheck:
+    test: ["CMD", "healthcheck.sh", "--defaults-extra-file=/etc/mysql/healthcheck.cnf",
+           "--connect", "--innodb_initialized", "--galera_online"]
+    interval: 10s
+    timeout: 5s
+    retries: 30
+    start_period: 90s
+
+x-sql-node-env: &sql-node-env
+  <<: *sql-env
+  MARIADB_ROOT_PASSWORD: ${SQL_CLUSTER_ROOT_PASSWORD:-DEV.DB}
+  MARIADB_ROOT_HOST: localhost
+  MARIADB_DATABASE: ${MARIADB_DATABASE:-apkaudio}
+  MARIADB_USER: ${MARIADB_USER:-apkaudio}
+  MARIADB_PASSWORD: ${MARIADB_PASSWORD:-DEV.DB}
+  SQL_CLUSTER_SEED: sql-node-1
+  SQL_CLUSTER_SST_PASSWORD: ${SQL_CLUSTER_SST_PASSWORD:-DEV.DB.sst}
+  SQL_CLUSTER_BUFFER_POOL: ${SQL_CLUSTER_BUFFER_POOL:-1G}
+  SQL_CLUSTER_GCACHE: ${SQL_CLUSTER_GCACHE:-256M}
+  SQL_CLUSTER_FORCE_BOOTSTRAP: ${SQL_CLUSTER_FORCE_BOOTSTRAP:-}
+
+services:
+  # ── SQL DATABASE ENGINE ───────────────────────────────────────────────────
+
+  # Primary database node (runs in both 1-server and 3-cluster modes)
+  sql-node-1:
+    <<: *sql-node
+    container_name: SQL-Node-1
+    hostname: sql-node-1
     environment:
-      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-DEV.DB}
-      MARIADB_DATABASE: ${MARIADB_DATABASE:-apkaudio}
-      MARIADB_USER: ${MARIADB_USER:-apkaudio}
-      MARIADB_PASSWORD: ${MARIADB_PASSWORD:-DEV.DB}
-      APKAUDIO_LOG_DIR: /logs/Storage-MariaDB
+      <<: *sql-node-env
+      SQL_CLUSTER_NODE: sql-node-1
+      APKAUDIO_LOG_DIR: /logs/SQL-Node-1
     volumes:
-      - mariadb-data:/var/lib/mysql
+      - sql-node-1-data:/nodes/sql-node-1
       - apk-audio-logs:/logs
-      # NO /docker-entrypoint-initdb.d MOUNT, and not by taste: a bind of this
-      # repository CANNOT BE WRITTEN here — the source carries two colons and
-      # compose renders even the long `type: bind` form back into a
-      # source:target:ro string the daemon rejects. initdb.d would also be the
-      # weaker half: mariadb runs it only when the data directory is EMPTY, and
-      # the volume already holds a live database. The schema-init service below
-      # applies the schema on every `up`, covering both cases.
-    # Without this the card said "Up" the moment the process existed —
-    # diagnose.py reads no-healthcheck as ACTIVE RUNNING, so a server still
-    # replaying InnoDB logs reported the same as one taking queries.
-    # healthcheck.sh ships in the image; --innodb_initialized is the half that
-    # separates "listening" from "usable".
+
+  # Cluster replica 2 (activated in cluster mode)
+  sql-node-2:
+    profiles: ["cluster"]
+    <<: *sql-node
+    container_name: SQL-Node-2
+    hostname: sql-node-2
+    environment:
+      <<: *sql-node-env
+      SQL_CLUSTER_NODE: sql-node-2
+      APKAUDIO_LOG_DIR: /logs/SQL-Node-2
+    volumes:
+      - sql-node-2-data:/nodes/sql-node-2
+      - apk-audio-logs:/logs
+    depends_on:
+      sql-node-1: { condition: service_started }
+
+  # Cluster replica 3 (activated in cluster mode)
+  sql-node-3:
+    profiles: ["cluster"]
+    <<: *sql-node
+    container_name: SQL-Node-3
+    hostname: sql-node-3
+    environment:
+      <<: *sql-node-env
+      SQL_CLUSTER_NODE: sql-node-3
+      APKAUDIO_LOG_DIR: /logs/SQL-Node-3
+    volumes:
+      - sql-node-3-data:/nodes/sql-node-3
+      - apk-audio-logs:/logs
+    depends_on:
+      sql-node-2: { condition: service_started }
+
+  # SQL Proxy: The single database entry point for all containers and host tools
+  sql-proxy:
+    build:
+      context: "../SRC/proxy"
+      dockerfile: "../../Docker/Dockerfile.proxy"
+    image: sql-cluster-proxy:local
+    container_name: SQL-Proxy
+    restart: unless-stopped
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+    environment:
+      <<: *sql-env
+      SQL_CLUSTER_PROXY_ADMIN_PASSWORD: ${SQL_CLUSTER_PROXY_ADMIN_PASSWORD:-DEV.DB.admin}
+      APKAUDIO_LOG_DIR: /logs/SQL-Proxy
+    ports:
+      - "127.0.0.1:${SQL_CLUSTER_PORT:-3306}:3306"
+    networks:
+      default:
+        aliases:
+          - sql-proxy
+          - mariadb
+          - mysql
+          - sql
+          - Storage-MariaDB
+    volumes:
+      - apk-audio-logs:/logs
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD-SHELL", "mysql -h127.0.0.1 -P6032 -uadmin -p\"$$SQL_CLUSTER_PROXY_ADMIN_PASSWORD\" -N -e \"SELECT COUNT(*) FROM runtime_mysql_servers WHERE hostgroup_id=10 AND status='ONLINE'\" 2>/dev/null | grep -qx 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
       start_period: 30s
 
-  # 3. The PHP tier — the only thing in this stack that executes.
-  # WHAT IT IS FOR: `apk-audio` below is nginx over static trees, and SCAN three
-  # corpus endpoints are copied into that document root. With nothing to run
-  # them nginx returned the PHP SOURCE, the front end JSON.parse threw, and the
-  # Scanalyze tab reported "offline" for a healthy database. nginx
-  # fastcgi_passes the named endpoints here, and this container reaches
-  # `mariadb` by service name.
-  # NO PORT IS PUBLISHED: 9000 is reachable only from the compose network, so
-  # the interpreter is not on the LAN the way the broker and database are.
-  # THE CODE IS COPIED IN, NOT BIND-MOUNTED, and that was forced — every
-  # candidate source path carries a colon. So this behaves like the portal image
-  # beside it: the tree it serves is a photograph taken at build time, and
-  # editing an endpoint needs `up -d --build`, never a bare restart.
+  # Schema migrations: applied through SQL-Proxy on every up. Idempotent; exits 0.
+  sql-schema:
+    image: sql-cluster-node:local
+    pull_policy: never
+    container_name: SQL-Schema-Init
+    restart: "no"
+    entrypoint: ["/usr/local/bin/apply-schemas.sh"]
+    command: []
+    environment:
+      <<: *sql-env
+      APKAUDIO_LOG_DIR: /logs/SQL-Schema-Init
+    volumes:
+      - apk-audio-logs:/logs
+    depends_on:
+      sql-proxy: { condition: service_healthy }
+
+  # Physical hot backups & management tools
+  sql-backup:
+    image: sql-cluster-node:local
+    pull_policy: never
+    container_name: SQL-Backup
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/backup.sh"]
+    command: ["loop"]
+    environment:
+      <<: *sql-env
+      SQL_CLUSTER_BACKUP_KEEP: ${SQL_CLUSTER_BACKUP_KEEP:-7}
+      SQL_CLUSTER_BACKUP_AT_UTC: ${SQL_CLUSTER_BACKUP_AT_UTC:-07:30}
+      SQL_CLUSTER_RETENTION_DAYS: ${SQL_CLUSTER_RETENTION_DAYS:-7}
+      SQL_MIGRATE_SOURCE_HOST: sql-node-1
+      SQL_MIGRATE_SOURCE_PASSWORD: ${MARIADB_PASSWORD:-DEV.DB}
+      APKAUDIO_LOG_DIR: /logs/SQL-Backup
+    volumes:
+      - type: volume
+        source: sql-node-1-data
+        target: /nodes/sql-node-1
+        read_only: true
+      - type: volume
+        source: sql-node-2-data
+        target: /nodes/sql-node-2
+        read_only: true
+      - type: volume
+        source: sql-node-3-data
+        target: /nodes/sql-node-3
+        read_only: true
+      - type: bind
+        source: ${SQL_CLUSTER_BACKUP_DIR:-/srv/apk-audio/sql-backups}
+        target: /backups
+        bind:
+          create_host_path: true
+      - apk-audio-logs:/logs
+    depends_on:
+      sql-proxy: { condition: service_healthy }
+
+  # ── STORAGE WEB & API TIER ────────────────────────────────────────────────
+
+  # PHP-FPM tier for Scanalyzer / APK:API endpoints
   php:
     build:
-      # ⚠️ FOUR `..`, NOT THREE. This file now sits at
-      # APK:PODS/POD:<pod>/<stack>/Docker/, one rung deeper than when it was
-      # written, so `../../..` stopped being the checkout root and became
-      # APK:PODS — and the repo-root-relative dockerfile path below was then
-      # resolved under it, which is the `lstat .../APK:PODS/APK:PODS` every
-      # mount of this stack failed on.
-      context: "../../../.."                                             # repo root
+      context: "../../../.."
       dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.php"
     image: storage-php:local
     container_name: Storage-PHP
     restart: unless-stopped
     environment:
-      # `sql-proxy`, the redundant cluster (DATABASE:cluster:SQL) — NOT
-      # localhost: PHP and the database are separate containers, so this
-      # container's loopback has nothing on it. It was `mariadb`, the service
-      # below, until 2026-09-17; set SCAN_DB_HOST=mariadb to read that again.
-      # The three SCAN endpoints fall back to the cPanel tier localhost literals
-      # when these are unset, which is what happens on the shared host.
       SCAN_DB_HOST: ${SCAN_DB_HOST:-sql-proxy}
       SCAN_DB_PORT: 3306
       SCAN_DB_NAME: ${MARIADB_DATABASE:-apkaudio}
@@ -159,81 +213,21 @@ services:
       APKAUDIO_LOG_DIR: /logs/Storage-PHP
     volumes:
       - apk-audio-logs:/logs
-    # service_healthy: php-fpm does not connect at startup, but a first request
-    # against a server still replaying InnoDB logs answers 503, and the shell
-    # caches that as "the database is not there".
     depends_on:
-      mariadb:
+      sql-proxy:
         condition: service_healthy
     healthcheck:
-      # cgi-fcgi is not in the image, and adding a package to probe a socket is
-      # more surface than the probe is worth. The PHP binary answering a
-      # one-expression script proves the interpreter and its extension set,
-      # which is the half of this container that can be broken.
       test: ["CMD", "php", "-r", "exit(extension_loaded('pdo_mysql') ? 0 : 1);"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 5s
 
-  # 3b. The scanalyzer schema, applied on every `up`. Runs once and exits.
-  # IDEMPOTENT, which is what lets it run every time: every statement is
-  # CREATE TABLE IF NOT EXISTS, so it is a no-op against a live corpus and a
-  # full provision against an empty database. It is NOT the reset —
-  # SCAN/Web_Front/tools/api/init_db.php drops and recreates.
-  # THIS ONE-SHOT OWNS EVERY SCHEMA IN THIS DATABASE, INCLUDING ONES IT DID NOT
-  # AUTHOR: two stacks share `apkaudio` and only this one provisions it. The
-  # second schema is delta-capture.mariadb.sql, required by
-  # Server:Broker:MQTT Broker-SqlCapture, which exits 1 while bus_type is
-  # missing — before this, nothing on the `up` path applied it, so each
-  # hand-apply was thrown away by the next `down -v` and the capture
-  # restart-looped for ever against a database that could not satisfy it.
-  # ⚠️ SO A NEW TABLE IS A ROW IN $SCHEMAS, NEVER A `docker exec`: a hand-apply
-  #    cannot survive a volume recreation and is invisible to anybody reading
-  #    this file to find out what is in the database.
-  # IT RUNS THE SCHEMA THROUGH PHP rather than the mariadb client: the file is
-  # baked into this image and pdo_mysql is installed, so the alternative was a
-  # second image carrying a client binary to read a file it would need mounted.
-  # restart: "no" — a finished one-shot has EXITED, and unless-stopped would
-  # restart it for ever.
-  schema-init:
-    image: storage-php:local
-    # ⚠️ THIS SERVICE HAS NO `build:` AND MUST NOT PULL. The image is the one the
-    #    `php` service above builds, and the tag is local-only — so compose, not
-    #    finding it on the host, went to the registry and the whole `up` failed
-    #    with `pull access denied for storage-php, repository does not exist`.
-    #    `never` makes the depends_on below the only way this image arrives:
-    #    php builds it, then this runs from it.
-    pull_policy: never
-    container_name: Storage-Schema-Init
-    restart: "no"
-    command: ["php", "/opt/apk/apply-schema.php"]
-    environment:
-      SCAN_DB_HOST: mariadb
-      SCAN_DB_PORT: 3306
-      SCAN_DB_NAME: ${MARIADB_DATABASE:-apkaudio}
-      SCAN_DB_USER: ${MARIADB_USER:-apkaudio}
-      SCAN_DB_PASS: ${MARIADB_PASSWORD:-DEV.DB}
-      APKAUDIO_LOG_DIR: /logs/Storage-Schema-Init
-    volumes:
-      - apk-audio-logs:/logs
-    depends_on:
-      mariadb:
-        condition: service_healthy
-      php:
-        condition: service_started
-
-  # 4. APK.audio Web Shell & Portal
+  # Web portal front end on port 8080
   apk-audio:
     build:
-      # ⚠️ FOUR `..`, NOT THREE. This file now sits at
-      # APK:PODS/POD:<pod>/<stack>/Docker/, one rung deeper than when it was
-      # written, so `../../..` stopped being the checkout root and became
-      # APK:PODS — and the repo-root-relative dockerfile path below was then
-      # resolved under it, which is the `lstat .../APK:PODS/APK:PODS` every
-      # mount of this stack failed on.
-      context: "../../../.."                            # repo root
-      dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile"   # relative to repo root
+      context: "../../../.."
+      dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile"
     image: storage-portal:local
     container_name: Storage-Portal
     ports:
@@ -243,37 +237,23 @@ services:
     volumes:
       - apk-audio-logs:/logs
     restart: unless-stopped
-    # nginx:alpine carries wget and nothing else that speaks HTTP; --spider is a
-    # HEAD against the portal own root, so this fails if the config is broken
-    # or the document root is empty, not merely if the master process is alive.
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 10s
-    # service_healthy, not the bare list form: the bare form waits for the
-    # container to be CREATED, which for mariadb is ~20s before it accepts a
-    # connection, and the portal came up over a database that was not there.
     depends_on:
-      mqtt:
-        condition: service_healthy
-      mariadb:
-        condition: service_healthy
-      # Not for startup order — nginx starts fine without it — but so `up`
-      # brings the tier that answers /api/* along with the tier that routes to
-      # it. A portal up without php 502s every endpoint, which is harder to
-      # read than the 404 it used to give.
       php:
         condition: service_healthy
 
 volumes:
-  broker-data:
-    name: apk-audio_broker-data
-  mariadb-data:
-    name: apk-audio_mariadb-data
-  # LOGGER STORAGE — owned by DATABSE:volume:Log STORAGE, which is up first.
+  sql-node-1-data:
+    name: apk-audio_sql-node-1-data
+  sql-node-2-data:
+    name: apk-audio_sql-node-2-data
+  sql-node-3-data:
+    name: apk-audio_sql-node-3-data
   apk-audio-logs:
     name: apk-audio-logs
     external: true
-

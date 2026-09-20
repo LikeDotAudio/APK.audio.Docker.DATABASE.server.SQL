@@ -1,0 +1,64 @@
+# DATABASE:cluster:SQL — SQL-Proxy. The ONE address every client uses: sql-proxy:3306.
+#
+# @@NAME@@ placeholders are filled from the environment by proxysql-start.sh.
+# ProxySQL is started with --initial, so THIS FILE is the configuration on every
+# start and the SQLite copy in /var/lib/proxysql is never the source of truth: a
+# change here needs `up -d --build sql-proxy`, and nothing set at runtime on the
+# admin port survives a restart.
+
+datadir="/var/lib/proxysql"
+
+admin_variables =
+{
+    # `admin` and `stats` are refused by ProxySQL from anywhere but localhost —
+    # by NAME, so the remote read-only account needs another one. `clusterstat`
+    # is what cluster-status.sh uses from SQL-Backup. It must never also appear
+    # in admin_credentials, which would make it a remote administrator.
+    admin_credentials="admin:@@ADMIN_PASSWORD@@"
+    stats_credentials="clusterstat:@@STATS_PASSWORD@@"
+    mysql_ifaces="0.0.0.0:6032"
+}
+
+mysql_variables =
+{
+    interfaces="0.0.0.0:3306"
+    # What a client's SELECT VERSION() sees. The capture and the PHP tier do not
+    # branch on it; a person reading the console does.
+    server_version="11.4.13-MariaDB-cluster"
+    monitor_username="monitor"
+    monitor_password="@@MONITOR_PASSWORD@@"
+    monitor_galera_healthcheck_interval=2000
+    monitor_galera_healthcheck_timeout=800
+    max_allowed_packet=67108864
+    # A capture flush runs up to ~16 statements in one transaction; a full
+    # Scanalyzer corpus read streams tens of MB. Neither may be cut by a default.
+    default_query_timeout=300000
+}
+
+# Weights pick the writer: sql-node-1 while it is Synced, then 2, then 3. When a
+# higher-weighted node comes back, writes move back to it (measured: 0.65 s gap).
+# In 'PROXY 1 server' mode, only sql-node-1 is populated. In 'PROXY 3 cluster', all 3 nodes are registered.
+mysql_servers =
+(
+@@MYSQL_SERVERS@@
+)
+
+# ONE WRITER. Galera accepts writes on every node, but the capture's topic tree
+# is SELECT-then-INSERT against a UNIQUE key, and two writers certifying the same
+# new topic at once is a conflict one of them loses. max_writers=1 removes the
+# race instead of retrying it. writer_is_also_reader=2: the backup writers serve
+# reads, the active writer does not.
+mysql_galera_hostgroups =
+(
+    { writer_hostgroup=10, backup_writer_hostgroup=20, reader_hostgroup=30,
+      offline_hostgroup=9999, active=1, max_writers=1,
+      writer_is_also_reader=2, max_transactions_behind=100 }
+)
+
+# Every query from `apkaudio` goes to the writer hostgroup. No read/write split:
+# the capture reads its own writes (bus_now seeding), and a reader a few
+# transactions behind would hand it a stale seed.
+mysql_users =
+(
+    { username="@@APP_USER@@", password="@@APP_PASSWORD@@", default_hostgroup=10, transaction_persistent=1 }
+)

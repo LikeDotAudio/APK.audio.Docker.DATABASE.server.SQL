@@ -1,0 +1,48 @@
+# DATABASE:cluster:SQL — the Galera node image, also the tools image.
+#   docker compose -f 'APK:PODS/POD:database/DATABASE:cluster:SQL/Docker/docker-compose.yml' up -d --build
+#
+# ONE IMAGE, FOUR SERVICES: sql-node-1/2/3 run mariadbd through galera-start.sh;
+# sql-schema and sql-backup run the tools. The tools need the same mariadb and
+# mariadb-backup build as the server they talk to — a backup taken by a
+# different minor version is refused at --prepare — so they ship in this image
+# rather than in one of their own.
+#
+# EVERYTHING IS BAKED, NOTHING IS BIND-MOUNTED. Every repository path here
+# carries a colon, and compose re-serialises a bind back into source:target and
+# breaks on it (see DATABASE:server:SQL/Docker/docker-compose.yml). The cost is
+# the usual one on this bench: editing a script or galera.cnf needs --build.
+#
+# ⚠️ THE BUILD CONTEXT IS THE REPO ROOT, because the two schemas are COPYed from
+#    the stacks that author them. JSON-array COPY throughout: the sources carry
+#    colons and, for the audits folder, a space.
+FROM mariadb:11.4
+
+LABEL maintainer="Anthony P. Kuzub <4483@apkaudio.com>"
+LABEL description="APK.audio — MariaDB Galera node and cluster tools (DATABASE:cluster:SQL)"
+
+COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/node/galera.cnf", "/etc/mysql/conf.d/60-galera.cnf"]
+COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/node/galera-start.sh", "/usr/local/bin/galera-start.sh"]
+COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/node/cluster-users.sh", "/docker-entrypoint-initdb.d/10-cluster-users.sh"]
+
+COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/apply-schemas.sh", "/usr/local/bin/apply-schemas.sh"]
+COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/backup.sh", "/usr/local/bin/backup.sh"]
+COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/restore-verify.sh", "/usr/local/bin/restore-verify.sh"]
+COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/cluster-status.sh", "/usr/local/bin/cluster-status.sh"]
+COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/migrate-from-storage.sh", "/usr/local/bin/migrate-from-storage.sh"]
+
+# THE SCHEMAS, FROM THEIR AUTHORS. apply-schemas.sh applies every *.sql in this
+# directory in name order and reads the objects each one promises out of the
+# file itself. A third schema joins by one COPY here.
+COPY ["APK:PODS/POD:APK_THICK/APK:BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql", "/opt/apk/schema/10-delta-capture.mariadb.sql"]
+COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/schema.scanalyzer.mariadb.sql", "/opt/apk/schema/20-scanalyzer.mariadb.sql"]
+
+# Fail the BUILD on a shell syntax error, not the first start of a node.
+RUN chmod 755 /usr/local/bin/*.sh /docker-entrypoint-initdb.d/10-cluster-users.sh \
+ && for f in /usr/local/bin/galera-start.sh /usr/local/bin/apply-schemas.sh /usr/local/bin/backup.sh \
+             /usr/local/bin/restore-verify.sh /usr/local/bin/cluster-status.sh \
+             /usr/local/bin/migrate-from-storage.sh /docker-entrypoint-initdb.d/10-cluster-users.sh; do \
+        bash -n "$f" || exit 1; \
+    done
+
+ENTRYPOINT ["/usr/local/bin/galera-start.sh"]
+CMD ["mariadbd"]

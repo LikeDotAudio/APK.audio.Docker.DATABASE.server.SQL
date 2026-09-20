@@ -59,24 +59,7 @@
 # 0.0.0.0 binding survives.
 
 services:
-  mqtt:
-    networks:
-      default:
-      lan:
-        ipv4_address: ${APK_LAN_MQTT_IP:-44.44.44.241}
-    ports: !override
-      - "127.0.0.1:1883:1883"   # Native MQTT — the LAN uses APK_LAN_MQTT_IP
-      - "127.0.0.1:9001:9001"   # MQTT WebSockets (Browser)
-
-  mariadb:
-    # No `lan:` entry, on purpose — see the mariadb paragraph above. To opt in,
-    # take the AUTHENTICATE exit on MARIADB_ROOT_PASSWORD first, then:
-    #   networks:
-    #     default:
-    #     lan:
-    #       ipv4_address: ${APK_LAN_MARIADB_IP:-44.44.44.243}
-    ports: !override
-      - "127.0.0.1:3306:3306"
+  # mqtt and mariadb retired from this stack (consolidated into DATABUS:Broker:MQTT and DATABASE:cluster:SQL)
 
   apk-audio:
     networks:
