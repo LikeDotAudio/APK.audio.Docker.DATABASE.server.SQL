@@ -34,7 +34,7 @@ x-sql-env: &sql-env
 x-sql-node: &sql-node
   build:
     context: "../../../.."
-    dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.node"
+    dockerfile: "PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.node"
   image: sql-cluster-node:local
   restart: unless-stopped
   stop_grace_period: 2m
@@ -200,7 +200,7 @@ services:
   php:
     build:
       context: "../../../.."
-      dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.php"
+      dockerfile: "PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.php"
     image: storage-php:local
     container_name: Storage-PHP
     restart: unless-stopped
@@ -227,7 +227,7 @@ services:
   apk-audio:
     build:
       context: "../../../.."
-      dockerfile: "APK:PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile"
+      dockerfile: "PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile"
     image: storage-portal:local
     container_name: Storage-Portal
     ports:

@@ -20,21 +20,21 @@ FROM mariadb:11.4
 LABEL maintainer="Anthony P. Kuzub <4483@apkaudio.com>"
 LABEL description="APK.audio — MariaDB Galera node and cluster tools (DATABASE:cluster:SQL)"
 
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/node/galera.cnf", "/etc/mysql/conf.d/60-galera.cnf"]
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/node/galera-start.sh", "/usr/local/bin/galera-start.sh"]
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/node/cluster-users.sh", "/docker-entrypoint-initdb.d/10-cluster-users.sh"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/node/galera.cnf", "/etc/mysql/conf.d/60-galera.cnf"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/node/galera-start.sh", "/usr/local/bin/galera-start.sh"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/node/cluster-users.sh", "/docker-entrypoint-initdb.d/10-cluster-users.sh"]
 
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/apply-schemas.sh", "/usr/local/bin/apply-schemas.sh"]
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/backup.sh", "/usr/local/bin/backup.sh"]
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/restore-verify.sh", "/usr/local/bin/restore-verify.sh"]
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/cluster-status.sh", "/usr/local/bin/cluster-status.sh"]
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/tools/migrate-from-storage.sh", "/usr/local/bin/migrate-from-storage.sh"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/tools/apply-schemas.sh", "/usr/local/bin/apply-schemas.sh"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/tools/backup.sh", "/usr/local/bin/backup.sh"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/tools/restore-verify.sh", "/usr/local/bin/restore-verify.sh"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/tools/cluster-status.sh", "/usr/local/bin/cluster-status.sh"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/tools/migrate-from-storage.sh", "/usr/local/bin/migrate-from-storage.sh"]
 
 # THE SCHEMAS, FROM THEIR AUTHORS. apply-schemas.sh applies every *.sql in this
 # directory in name order and reads the objects each one promises out of the
 # file itself. A third schema joins by one COPY here.
-COPY ["APK:PODS/POD:APK_THICK/APK:BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql", "/opt/apk/schema/10-delta-capture.mariadb.sql"]
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/schema.scanalyzer.mariadb.sql", "/opt/apk/schema/20-scanalyzer.mariadb.sql"]
+COPY ["PODS/POD:THICK/BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql", "/opt/apk/schema/10-delta-capture.mariadb.sql"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/schema.scanalyzer.mariadb.sql", "/opt/apk/schema/20-scanalyzer.mariadb.sql"]
 
 # Fail the BUILD on a shell syntax error, not the first start of a node.
 RUN chmod 755 /usr/local/bin/*.sh /docker-entrypoint-initdb.d/10-cluster-users.sh \

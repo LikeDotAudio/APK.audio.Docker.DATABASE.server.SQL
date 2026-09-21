@@ -19,7 +19,7 @@ LABEL description="APK.audio — Master Suite & Ecosystem Portal Container"
 # come back up. The page is a redirect into ./APK%3AOS/index.html, which the COPY
 # below puts at the same level, so it must land at the html ROOT.
 # The WebPortal repository is APK:web:Frontend-Assets now, its content under SRC/.
-COPY APK:PODS/POD:APK_THIN/APK:web:Frontend-Assets/SRC/index.html /usr/share/nginx/html/index.html
+COPY PODS/POD:THIN/web:Frontend-Assets/SRC/index.html /usr/share/nginx/html/index.html
 
 # THE PORTAL OWN STATUS URL, at /status.html — a root document, not a tree, and
 # the RUN at the foot of this file writes the status.json it reads.
@@ -28,58 +28,31 @@ COPY APK:PODS/POD:APK_THIN/APK:web:Frontend-Assets/SRC/index.html /usr/share/ngi
 # you there", and 200 over a tree copied out of a three-week-old build is that
 # same 200. The page states which build.
 # With the launcher now: SRC/launcher/status.html.
-COPY APK:PODS/POD:APK_THIN/APK:web:Frontend-Assets/SRC/launcher/status.html /usr/share/nginx/html/status.html
+COPY PODS/POD:THIN/web:Frontend-Assets/SRC/launcher/status.html /usr/share/nginx/html/status.html
 
 COPY README.md /usr/share/nginx/html/README.md
-# ARCHITECTURE.md and the audits live in here now. The reorg renamed
-# Documentation/ to APK:Documentation/ and this was the one line that did not
-# follow, so every full check failed the build and wrote validated: false. The
-# served path carries the repo name too, like the two COPYs below — a third
-# convention here is how the next link written against it goes stale.
-COPY APK:Documentation/ /usr/share/nginx/html/APK:Documentation/
+COPY Documentation/ /usr/share/nginx/html/Documentation/
 # index.html only link is ./APK%3AOS/index.html — without this the portal serves
 # a landing page whose one navigation target 404s.
-COPY APK:PODS/POD:APK_THIN/APK:OS/ /usr/share/nginx/html/APK:OS/
+COPY PODS/POD:THIN/OS/ /usr/share/nginx/html/OS/
 # Successor to the old `COPY apps/` — the application trees were renamed.
-COPY APK:PODS/POD:APK_THIN/APK:web:Frontend-Assets/SRC/APK:FrontEnd/ /usr/share/nginx/html/APK:FrontEnd/
-COPY APK:PODS/POD:APK_THICK/APK:BareMetal/SRC/ /usr/share/nginx/html/APK:BareMetal/
+COPY PODS/POD:THIN/web:Frontend-Assets/SRC/FrontEnd/ /usr/share/nginx/html/FrontEnd/
+COPY PODS/POD:THICK/BareMetal/SRC/ /usr/share/nginx/html/BareMetal/
 
-# The Soft Apps the desktop tiles open. Without this the portal is a shell whose
-# applications are all one HTTP 404 away: 48 files under APK:OS reach into this
-# tree and exactly one of them checks what registered and says so. The other
-# forty-seven fail silently, because a script that 404s does not throw — it just
-# never runs.
-# WHOLE TREE, AND THE SIZE ARGUMENT AGAINST IT IS ANSWERED: on disk APK:Softapps
-# is 2.4 GB, but under the repo-root .dockerignore rules that already apply
-# (**/node_modules 643 MB, **/target 228 MB, **/scrapes 342 MB, plus
-# __pycache__/.venv/*.log) what reaches the daemon is 634 MB. The
-# enumerated-allowlist option was not taken: a hand-maintained list of 48 files
-# targets is the staleness whole-directory COPY exists to avoid.
-COPY APK:PODS/POD:APK_THIN/APK:Softapps/ /usr/share/nginx/html/APK:Softapps/
-# ⚠️ `APK:Docktor`, WITH THE PREFIX. This line said `APK:PODS/Docktor` — a
-# directory that does not exist — so the whole SQL/portal stack failed its build
-# on `"/APK:PODS/Docktor/SRC/manager/web": not found`, AFTER copying 634 MB of
-# context. The tool's own folder is the one path in this file that is not under
-# a POD:, which is exactly why it was the one that got missed.
-COPY APK:PODS/APK:Docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
+# The Soft Apps the desktop tiles open.
+COPY PODS/POD:THIN/Softapps/ /usr/share/nginx/html/Softapps/
+COPY PODS/Docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
 
-# Legacy route aliases for Nginx static serving (/FrontEnd, /engine, /BareMetal, /Documentation)
-RUN ln -s /usr/share/nginx/html/APK:FrontEnd /usr/share/nginx/html/FrontEnd && \
-    ln -s /usr/share/nginx/html/APK:FrontEnd /usr/share/nginx/html/engine && \
-    ln -s /usr/share/nginx/html/APK:BareMetal /usr/share/nginx/html/BareMetal && \
-    ln -s /usr/share/nginx/html/APK:Documentation /usr/share/nginx/html/Documentation
+# Route aliases for Nginx static serving
+RUN ln -s /usr/share/nginx/html/FrontEnd /usr/share/nginx/html/APK:FrontEnd && \
+    ln -s /usr/share/nginx/html/FrontEnd /usr/share/nginx/html/engine && \
+    ln -s /usr/share/nginx/html/BareMetal /usr/share/nginx/html/APK:BareMetal && \
+    ln -s /usr/share/nginx/html/Documentation /usr/share/nginx/html/APK:Documentation && \
+    ln -s /usr/share/nginx/html/OS /usr/share/nginx/html/APK:OS && \
+    ln -s /usr/share/nginx/html/Softapps /usr/share/nginx/html/APK:Softapps
 
 # The site config, replacing the stock one. It carries `Cache-Control: no-cache`
-# and that is the whole reason it exists — the shell is unhashed plain files, so
-# without it the browser holds modules for hours by heuristic and runs functions
-# that were deleted. The file's own header states the case; do not drop this COPY
-# to "use the default", because the default is what the failure was.
-# JSON-array form, and it has to be: this is the first COPY whose SOURCE
-# contains a space, and the shell form does not accept one — quoting fails the
-# parse outright with "unexpected end of statement while looking for matching
-# double-quote", because the parser splits on whitespace before it considers
-# the quotes.
-COPY ["APK:PODS/POD:database/DATABASE:server:SQL/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]
+COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]
 
 # WHEN THIS IMAGE WAS BUILT, so the app plane can say so.
 # APK:OS reaches this image by COPY, so the tree nginx serves is a photograph of
