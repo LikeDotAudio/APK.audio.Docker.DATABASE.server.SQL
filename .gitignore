@@ -1,0 +1,5 @@
+# APK:API's live config holds the database password and both keys. It lives on the
+# cPanel host and never in git; SRC/API/config.sample.php is the committed shape.
+# This rule used to sit in the superproject's .gitignore under the pre-pod path,
+# where it could not reach this repository at all. PLAN-3320.01.
+SRC/API/config.php
