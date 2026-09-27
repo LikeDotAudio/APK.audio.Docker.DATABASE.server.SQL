@@ -41,9 +41,10 @@ x-sql-node: &sql-node
   healthcheck:
     test: ["CMD", "healthcheck.sh", "--defaults-extra-file=/etc/mysql/healthcheck.cnf",
            "--connect", "--innodb_initialized", "--galera_online"]
-    interval: 10s
+    interval: 60s   # PLAN-3385.01: was 10s; a probe is a docker exec, most of an idle container's CPU
+    start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
     timeout: 5s
-    retries: 30
+    retries: 5
     start_period: 90s
 
 x-sql-node-env: &sql-node-env
@@ -135,9 +136,10 @@ services:
       - apk-audio-logs:/logs
     healthcheck:
       test: ["CMD-SHELL", "mysql -h127.0.0.1 -P6032 -uadmin -p\"$$SQL_CLUSTER_PROXY_ADMIN_PASSWORD\" -N -e \"SELECT COUNT(*) FROM runtime_mysql_servers WHERE hostgroup_id=10 AND status='ONLINE'\" 2>/dev/null | grep -qx 1"]
-      interval: 10s
+      interval: 60s   # PLAN-3385.01: was 10s; a probe is a docker exec, most of an idle container's CPU
+      start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
       timeout: 5s
-      retries: 30
+      retries: 5
       start_period: 30s
 
   # Schema migrations: applied through SQL-Proxy on every up. Idempotent; exits 0.
@@ -218,7 +220,8 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "php", "-r", "exit(extension_loaded('pdo_mysql') ? 0 : 1);"]
-      interval: 30s
+      interval: 60s   # PLAN-3385.01: was 30s; a probe is a docker exec, most of an idle container's CPU
+      start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
       timeout: 10s
       retries: 3
       start_period: 5s
@@ -239,7 +242,8 @@ services:
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
-      interval: 30s
+      interval: 60s   # PLAN-3385.01: was 30s; a probe is a docker exec, most of an idle container's CPU
+      start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
       timeout: 10s
       retries: 3
       start_period: 10s
