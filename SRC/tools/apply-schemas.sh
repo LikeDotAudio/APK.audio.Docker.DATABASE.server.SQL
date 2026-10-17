@@ -9,12 +9,12 @@
 # Dockerfile.node straight from the stack that authors them, never copied into
 # this folder, so there is one copy of each:
 #   delta-capture.mariadb.sql   APK:BareMetal Core/DATABASE:schema:SQL — Broker-SqlCapture
-#   schema.scanalyzer.mariadb.sql   DATABASE:server:SQL/SRC — the PHP tier
+#   schema.scanalyzer.mariadb.sql   DATABASE.server.SQL/SRC — the PHP tier
 #
 # SAFE ON EVERY `up`: both files are CREATE ... IF NOT EXISTS / CREATE OR
 # REPLACE VIEW throughout. It must never gain a DROP.
 #
-# THE MARIADB CLIENT, NOT A `;` SPLIT. DATABASE:server:SQL's apply-schema.php
+# THE MARIADB CLIENT, NOT A `;` SPLIT. DATABASE.server.SQL's apply-schema.php
 # splits on semicolons and says in its own comment when that stops being sound.
 # The client reads delimiters properly, and it is already in this image.
 #

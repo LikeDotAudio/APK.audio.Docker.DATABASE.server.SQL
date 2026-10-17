@@ -1,4 +1,4 @@
-# 🗄️ DATABASE:server:SQL — Consolidated SQL Database Server & Storage Web Tier
+# 🗄️ DATABASE.server.SQL — Consolidated SQL Database Server & Storage Web Tier
 
 The consolidated MariaDB SQL database server and storage web tier for the APK.audio ecosystem.
 ProxySQL is **always the front door (`sql-proxy:3306` on the Docker network, and `127.0.0.1:3306` on the host)**,
@@ -33,13 +33,13 @@ which connect directly through the local ProxySQL.
 
 ### Mode 1: PROXY 1 server (Default)
 ```bash
-docker compose -f 'APK:PODS/POD:database/DATABASE:server:SQL/Docker/docker-compose.yml' up -d --build
+docker compose -f 'APK:PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' up -d --build
 docker exec SQL-Backup cluster-status.sh
 ```
 
 ### Mode 2: PROXY 3 cluster (High Availability)
 ```bash
-docker compose -f 'APK:PODS/POD:database/DATABASE:server:SQL/Docker/docker-compose.yml' --profile cluster up -d --build
+docker compose -f 'APK:PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' --profile cluster up -d --build
 docker exec SQL-Backup cluster-status.sh
 ```
 Or set `COMPOSE_PROFILES=cluster` (and `SQL_CLUSTER_MODE=cluster`) in your environment / `.env`.

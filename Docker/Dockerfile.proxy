@@ -1,5 +1,5 @@
 # DATABASE:cluster:SQL — SQL-Proxy, ProxySQL with its config baked in.
-#   docker compose -f 'APK:PODS/POD:database/DATABASE:cluster:SQL/Docker/docker-compose.yml' up -d --build sql-proxy
+#   docker compose -f 'APK:PODS/POD.database/DATABASE:cluster:SQL/Docker/docker-compose.yml' up -d --build sql-proxy
 #
 # PROXYSQL, NOT MAXSCALE: MaxScale is BSL-licensed and its free grant covers
 # fewer than three database servers in production. This cluster has three.

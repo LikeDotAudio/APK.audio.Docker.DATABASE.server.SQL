@@ -59,7 +59,7 @@
 # 0.0.0.0 binding survives.
 
 services:
-  # mqtt and mariadb retired from this stack (consolidated into DATABUS:Broker:MQTT and DATABASE:cluster:SQL)
+  # mqtt and mariadb retired from this stack (consolidated into DATABUS.Broker.MQTT and DATABASE:cluster:SQL)
 
   apk-audio:
     networks:

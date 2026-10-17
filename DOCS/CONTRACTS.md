@@ -1,4 +1,4 @@
-# Contract Bindings Specification — `DATABASE:server:SQL`
+# Contract Bindings Specification — `DATABASE.server.SQL`
 
 Part of the **APK.audio** system-wide contracts enforcer framework (`APK:PODS/contracts`).
 
@@ -6,15 +6,15 @@ Part of the **APK.audio** system-wide contracts enforcer framework (`APK:PODS/co
 
 ## 📜 Contract Binding Philosophy
 
-All messages, heartbeats, state announcements, and control commands in `DATABASE:server:SQL` MUST conform strictly to the global contract rules defined in `APK:PODS/contracts`.
+All messages, heartbeats, state announcements, and control commands in `DATABASE.server.SQL` MUST conform strictly to the global contract rules defined in `APK:PODS/contracts`.
 
 ### 1. Mailbox Topic Structure
 - **`incoming/{leaf}`** (*Module -> Bus*): Reports item state, telemetry, discoveries, and test results.
 - **`outgoing/{leaf}`** (*Bus -> Module*): Subscribes to commands, setpoints, and test executions.
 
 ```text
-APK.audio/System/Protocols/DATABASE:server:SQL/incoming/{state,detail,interface,telemetry,discovered,selftest_result}
-APK.audio/System/Protocols/DATABASE:server:SQL/outgoing/{command,enable,selftest_run}
+APK.audio/System/Protocols/DATABASE.server.SQL/incoming/{state,detail,interface,telemetry,discovered,selftest_result}
+APK.audio/System/Protocols/DATABASE.server.SQL/outgoing/{command,enable,selftest_run}
 ```
 
 ### 2. Retain Policy Rules

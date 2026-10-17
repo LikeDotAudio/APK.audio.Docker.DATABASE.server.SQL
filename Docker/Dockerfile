@@ -19,7 +19,7 @@ LABEL description="APK.audio — Master Suite & Ecosystem Portal Container"
 # come back up. The page is a redirect into ./APK%3AOS/index.html, which the COPY
 # below puts at the same level, so it must land at the html ROOT.
 # The WebPortal repository is APK:web:Frontend-Assets now, its content under SRC/.
-COPY PODS/POD:THIN/web:Frontend-Assets/SRC/index.html /usr/share/nginx/html/index.html
+COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/index.html /usr/share/nginx/html/index.html
 
 # THE PORTAL OWN STATUS URL, at /status.html — a root document, not a tree, and
 # the RUN at the foot of this file writes the status.json it reads.
@@ -28,20 +28,20 @@ COPY PODS/POD:THIN/web:Frontend-Assets/SRC/index.html /usr/share/nginx/html/inde
 # you there", and 200 over a tree copied out of a three-week-old build is that
 # same 200. The page states which build.
 # With the launcher now: SRC/launcher/status.html.
-COPY PODS/POD:THIN/web:Frontend-Assets/SRC/launcher/status.html /usr/share/nginx/html/status.html
+COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/launcher/status.html /usr/share/nginx/html/status.html
 
 COPY README.md /usr/share/nginx/html/README.md
 COPY Documentation/ /usr/share/nginx/html/Documentation/
 # index.html only link is ./APK%3AOS/index.html — without this the portal serves
 # a landing page whose one navigation target 404s.
-COPY PODS/POD:THIN/OS/ /usr/share/nginx/html/OS/
+COPY PODS/POD.THIN/OS/ /usr/share/nginx/html/OS/
 # Successor to the old `COPY apps/` — the application trees were renamed.
-COPY PODS/POD:THIN/web:Frontend-Assets/SRC/FrontEnd/ /usr/share/nginx/html/FrontEnd/
-COPY PODS/POD:THICK/BareMetal/SRC/ /usr/share/nginx/html/BareMetal/
+COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/FrontEnd/ /usr/share/nginx/html/FrontEnd/
+COPY PODS/POD.THICK/NODE.BareMetal/SRC/ /usr/share/nginx/html/BareMetal/
 
 # The Soft Apps the desktop tiles open.
-COPY PODS/POD:THIN/Softapps/ /usr/share/nginx/html/Softapps/
-COPY PODS/Docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
+COPY PODS/POD.THIN/Softapps/ /usr/share/nginx/html/Softapps/
+COPY PODS/POD.manager/MANAGER.Docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
 
 # Route aliases for Nginx static serving
 RUN ln -s /usr/share/nginx/html/FrontEnd /usr/share/nginx/html/APK:FrontEnd && \
@@ -52,7 +52,7 @@ RUN ln -s /usr/share/nginx/html/FrontEnd /usr/share/nginx/html/APK:FrontEnd && \
     ln -s /usr/share/nginx/html/Softapps /usr/share/nginx/html/APK:Softapps
 
 # The site config, replacing the stock one. It carries `Cache-Control: no-cache`
-COPY ["PODS/POD:database/DATABASE:server:SQL/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]
+COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]
 
 # WHEN THIS IMAGE WAS BUILT, so the app plane can say so.
 # APK:OS reaches this image by COPY, so the tree nginx serves is a photograph of

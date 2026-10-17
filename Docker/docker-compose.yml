@@ -1,4 +1,4 @@
-# DATABASE:server:SQL — Consolidated SQL Database Server & Storage Web Tier.
+# DATABASE.server.SQL — Consolidated SQL Database Server & Storage Web Tier.
 #
 # Robust, unified MariaDB architecture behind ProxySQL with schema one-shot,
 # nightly hot backup, Scanalyzer PHP API, and web portal.
@@ -10,11 +10,11 @@
 # MODES:
 #   1. 'PROXY 1 server' (Default): ProxySQL in front of 1 MariaDB server (SQL-Node-1).
 #      Fast, lightweight, ideal for development.
-#      docker compose -f 'APK:PODS/POD:database/DATABASE:server:SQL/Docker/docker-compose.yml' up -d
+#      docker compose -f 'APK:PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' up -d
 #
 #   2. 'PROXY 3 cluster': ProxySQL in front of 3 MariaDB Galera nodes (SQL-Node-1..3).
 #      High availability, synchronous replication, automatic failover.
-#      docker compose -f 'APK:PODS/POD:database/DATABASE:server:SQL/Docker/docker-compose.yml' --profile cluster up -d
+#      docker compose -f 'APK:PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' --profile cluster up -d
 #      (or set COMPOSE_PROFILES=cluster and SQL_CLUSTER_MODE=cluster in environment)
 #
 # DIAGNOSTICS & STATUS:
@@ -34,7 +34,7 @@ x-sql-env: &sql-env
 x-sql-node: &sql-node
   build:
     context: "../../../.."
-    dockerfile: "PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.node"
+    dockerfile: "PODS/POD.database/DATABASE.server.SQL/Docker/Dockerfile.node"
   image: sql-cluster-node:local
   restart: unless-stopped
   stop_grace_period: 2m
@@ -202,7 +202,7 @@ services:
   php:
     build:
       context: "../../../.."
-      dockerfile: "PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile.php"
+      dockerfile: "PODS/POD.database/DATABASE.server.SQL/Docker/Dockerfile.php"
     image: storage-php:local
     container_name: Storage-PHP
     restart: unless-stopped
@@ -230,7 +230,7 @@ services:
   apk-audio:
     build:
       context: "../../../.."
-      dockerfile: "PODS/POD:database/DATABASE:server:SQL/Docker/Dockerfile"
+      dockerfile: "PODS/POD.database/DATABASE.server.SQL/Docker/Dockerfile"
     image: storage-portal:local
     container_name: Storage-Portal
     ports:
