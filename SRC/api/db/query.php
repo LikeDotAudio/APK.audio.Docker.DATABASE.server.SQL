@@ -7,10 +7,27 @@
  *   Body is JSON `{"sql": "...", "limit": 200}`; the reply is
  *   `{columns, rows, rowCount, ms, sql}`.
  *
- * READ ONLY, AND THE GATE IS A WHITELIST OF FIRST WORDS. Only SELECT, SHOW,
- * DESCRIBE, DESC and EXPLAIN start a statement here. A blacklist of DROP/DELETE
- * cannot be right: the set of statements that write is open-ended (RENAME,
- * CALL, GRANT, LOAD DATA, HANDLER) and any one missed is the whole corpus.
+ * READ ONLY, ENFORCED BY THE ENGINE, NOT BY THE FIRST WORD. The statement runs
+ * inside `START TRANSACTION READ ONLY` and is rolled back after the fetch, so
+ * MariaDB itself refuses any write it makes to a table (ERROR 1792) — a stored
+ * function with a side effect, a sequence's NEXTVAL, anything a word list
+ * cannot see. The app user can write (ALL on the database), so this is the
+ * line that makes the endpoint read-only; LOOSE-database-server-sql-the-
+ * apidbquery-gate measured the first-word gate alone letting such reads past.
+ * `INTO OUTFILE`/`DUMPFILE` are refused by the engine too: the app user has no
+ * FILE privilege (measured, ERROR 1227).
+ *
+ * THE FIRST-WORD WHITELIST STAYS, as a statement-type filter in front of that:
+ * SELECT, SHOW, DESCRIBE, DESC, EXPLAIN and WITH (a CTE that ends in SELECT;
+ * MariaDB has no WITH ... UPDATE/DELETE). A read-only transaction does not stop
+ * statements that are not table writes — SET, KILL, GRANT, LOCK TABLES,
+ * a COMMIT — and a blacklist of those cannot be right: the set is open-ended.
+ *
+ * NO LOCKING READS. `FOR UPDATE`, `FOR SHARE` and `LOCK IN SHARE MODE` are
+ * legal in a read-only transaction and would hold row locks against the
+ * capture writers for as long as the query runs. A console never needs one,
+ * so the clause is refused; the match is on the text, so a string literal that
+ * spells one is refused too, which costs a rewording and nothing else.
  *
  * ONE STATEMENT PER REQUEST. A trailing `; DROP TABLE audio_files` passes a
  * first-word check and is refused here instead — semicolons are rejected other
@@ -57,12 +74,27 @@ if (!in_array($verb, $allowed, true)) {
     apk_error('read only — ' . $verb . ' is not one of ' . implode(', ', $allowed), 400);
 }
 
+if (preg_match('/\bFOR\s+(UPDATE|SHARE)\b|\bLOCK\s+IN\s+SHARE\s+MODE\b/i', $sql)) {
+    apk_error('read only — locking reads (FOR UPDATE, FOR SHARE, LOCK IN SHARE MODE) are refused', 400);
+}
+
 $limit = isset($body['limit']) ? (int) $body['limit'] : 200;
 if ($limit < 1)    { $limit = 1; }
 if ($limit > 5000) { $limit = 5000; }
 
 $pdo = apk_db();
 $started = microtime(true);
+/* START TRANSACTION, not beginTransaction(): PDO has no read-only variant. The
+   rollback runs on every path out — exit inside apk_json() included, through
+   the shutdown function — so nothing the statement touched is ever kept. */
+try {
+    $pdo->exec('START TRANSACTION READ ONLY');
+} catch (PDOException $e) {
+    apk_error('could not open a read-only transaction', 503);
+}
+register_shutdown_function(function () use ($pdo) {
+    try { $pdo->exec('ROLLBACK'); } catch (PDOException $e) { /* connection gone */ }
+});
 try {
     $stmt = $pdo->query($sql);
 } catch (PDOException $e) {
@@ -91,6 +123,9 @@ if ($rows) {
         $columns[] = $meta && isset($meta['name']) ? $meta['name'] : ('col' . $i);
     }
 }
+
+$stmt->closeCursor();
+$pdo->exec('ROLLBACK');
 
 apk_json(array(
     'status'    => 'ok',

@@ -17,16 +17,17 @@ its line. Ecosystem rules are cited from the root
 | **State in volumes pinned by name** (law 7). | `apk-audio_sql-node-{1,2,3}-data`, `volumes:` block |
 | **Backups land outside Docker**, from read-only datadir mounts. | `SQL-Backup`, `read_only: true` at `Docker/docker-compose.yml:181-189` |
 | **Another app's code is that app's stack.** Scanalyzer's PHP runs in `scan-api`, reached by name. | `location ~ /api/(db_status\|get_peaks\|upload_peak)\.php$` in `SRC/nginx.conf`; `Docker/Dockerfile.php` (PLAN-3424.01) |
-| **Whitelist, not blacklist.** Read-only first words, one statement, rows capped by the reader; only named `.php` routes execute. | `$allowed` at `SRC/api/db/query.php:55`, semicolon refusal at `:49-52`, row cap at `:77-79`; `return 404` after the named PHP locations in `SRC/nginx.conf` |
+| **Whitelist, not blacklist.** Read-only first words, one statement, rows capped by the reader; only named `.php` routes execute. | `$allowed` at `SRC/api/db/query.php:72`, semicolon refusal at `:66-69`, row cap in the fetch loop; `return 404` after the named PHP locations in `SRC/nginx.conf` |
+| **Read-only is the engine's word, not the gate's.** `/api/db/query` runs inside `START TRANSACTION READ ONLY` and rolls back, and refuses locking reads; the app user has no FILE privilege, so `INTO OUTFILE` is refused too. | `SRC/api/db/query.php:77-99` (LOOSE-database-server-sql-the-apidbquery-gate) |
 | **Loopback by default.** The portal that serves `/api/db/query` binds `127.0.0.1` unless widened on purpose. | `${STORAGE_PORTAL_BIND:-127.0.0.1}` in `Docker/docker-compose.yml` (LOOSE-database-server-sql-compose) |
 | **Caches must ask first.** | `add_header Cache-Control "no-cache" always` at `SRC/nginx.conf:28` |
 | **Say what the gate is.** Both PHP tiers state they are not access control. | headers of `SRC/api/db/query.php`, `SRC/API/index.php` |
 
 ## Where the code bends a rule
 
-- **The query gate is a first-word check run as a user that can write.** `WITH` is in `$allowed`
-  (`SRC/api/db/query.php:55`) though the header lists five words; `SELECT … INTO OUTFILE` and `SELECT … FOR UPDATE`
-  pass it. The loopback bind is what keeps this safe, not the gate.
+- **The query endpoint still connects as a user that can write.** The read-only transaction is what keeps it
+  read-only, not a SELECT-only grant; a separate read-only user would need its own credential in compose. Reads are
+  still unguarded — anyone who reaches the portal reads every table — so the loopback bind stays load-bearing.
 - **DockTor's `endpoints.sh` still lists Storage-Portal as `http://{host}:8080`**; off the bench host that row no
   longer opens since the bind moved to loopback (DockTor's repo, not this one).
 - **`Docker/Dockerfile` copies the APK.audio root's `README.md` and `Documentation/`**, so the portal image depends on

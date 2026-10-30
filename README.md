@@ -47,7 +47,7 @@ The wiki — principles, architecture, delivery, the APK:API manual — is in [D
 | `/APK:OS/`, `/OS/`, `/APK:Softapps/`, `/Softapps/`, `/APK:FrontEnd/`, `/FrontEnd/`, `/engine/` | proxied to `web-static:80` (`Portal-WebStatic`, WEB.Frontend-Assets) — the bare OS/Softapps spellings rewritten onto `/APK:…`. Not in this image: `OS/`, `Softapps/` and `FrontEnd/` are empty placeholders so `status.json` and `apps.sh` still list them (PLAN-3421.01, LOOSE-storage-portal-copies). `BareMetal/` is gone: node source, no page |
 | `/api/instrument(s)`, `/api/device(s)`, `/api/os/`, `/api/komands` | proxied to `os-api:8080` (`Portal-OsApi`, on the shared network) |
 | `/api/(db_status\|get_peaks\|upload_peak).php` | Scanalyzer's `scan-api:9000` → `/srv/scan-api/` (its own stack; resolved per request, so 502 while it is down) |
-| `/api/db/tables`, `/api/db/query` | `Storage-PHP` → `/srv/apk-api/db/` (read-only SQL: first word must be SELECT/SHOW/DESCRIBE/DESC/EXPLAIN, one statement) |
+| `/api/db/tables`, `/api/db/query` | `Storage-PHP` → `/srv/apk-api/db/` (read-only SQL: first word must be SELECT/SHOW/DESCRIBE/DESC/EXPLAIN/WITH, one statement, no locking reads, run inside `START TRANSACTION READ ONLY` and rolled back) |
 | any other `*.php` | `404` — never executed, never served as text |
 
 `OS/` and `Softapps/` are web-static's: an edit there needs `up-stack.sh WEB.Frontend-Assets`, and this stack serves it
@@ -143,7 +143,7 @@ What this stack actually does, and where:
 - **Another app's code is that app's stack.** The PHP image runs only this repository's `SRC/api/`;
   Scanalyzer's endpoints are built and run from Scanalyzer's repository and reached by name (`scan-api`), so this
   stack builds without that checkout — `Docker/Dockerfile.php`, `SRC/nginx.conf` (PLAN-3424.01).
-- **Whitelist, not blacklist.** `/api/db/query` accepts only read first-words and one statement, and caps rows
+- **Whitelist, not blacklist.** `/api/db/query` accepts only read first-words and one statement, runs it in a read-only transaction the engine enforces, and caps rows
   in the reader; the portal executes only named PHP routes and 404s every other `.php` — `SRC/api/db/query.php`,
   `SRC/nginx.conf`.
 - **Say what the gate is.** Both PHP tiers state in their headers that they are not access control —
