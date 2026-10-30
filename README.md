@@ -113,8 +113,8 @@ The delta-capture schema is **not** authored here: both images copy it from
 - Shell scripts: `bash -n` passes on every `SRC/**/*.sh` (2026-10-30); the Dockerfiles also `bash -n` /
   `php -l` what they copy, so a syntax error fails the build.
 - `docker compose -f Docker/docker-compose.yml config -q` passes, with and without the macvlan overlay.
-- `SRC/API/tests/run.sh` runs the APK:API suites against MariaDB 10.6 + php:7.4 in Docker. **It cannot find
-  its schema today** (root computed one level short, pre-pod schema path) — see the manual.
+- `SRC/API/tests/run.sh` runs the APK:API suites against MariaDB 10.6 + php:7.4 in Docker: 26 unit and 21 HTTP
+  assertions, all passing on 2026-10-30.
 
 ## Philosophy
 
@@ -129,8 +129,8 @@ What this stack actually does, and where:
 - **Schemas are idempotent and never drop.** `CREATE … IF NOT EXISTS` / `CREATE OR REPLACE VIEW` only; expected
   objects are read out of the files, not typed — `SRC/tools/apply-schemas.sh` header.
 - **One copy of each schema, baked from its author.** `Dockerfile.node` and `Dockerfile.php` copy the
-  delta-capture schema straight from `NODE.BareMetal`, never into this folder (but see the loose end on
-  `SRC/API/schema.mariadb.sql`).
+  delta-capture schema straight from `NODE.BareMetal`, never into this folder; `SRC/API/schema.mariadb.sql` is
+  staged by `tests/run.sh` and `deploy.py` and is gitignored.
 - **One served copy of each tree.** The OS and the Softapps are proxied from web-static rather than copied, so
   `:8080` and the gateway cannot serve two builds of one path — `SRC/nginx.conf`, the OS/Softapps block
   (PLAN-3421.01).

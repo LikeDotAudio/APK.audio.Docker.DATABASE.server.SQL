@@ -17,7 +17,7 @@
  *   - Never mint a GUID. Every key in the delta capture is a UUIDv7 minted by
  *     the CALLER before it posts, which is what makes the three SQL mirrors
  *     mirrors rather than three databases that share a shape. See
- *     APK:PODS/APK:BareMetal/backend/Core/SQL/schema/delta-capture.mariadb.sql.
+ *     PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql.
  *   - Never speak MQTT. The bridge holds the broker connection and posts here;
  *     PHP on shared hosting has no long-lived process to hold a subscription.
  *   - Never read config.php from git. It exists only on the host.

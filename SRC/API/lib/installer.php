@@ -3,7 +3,7 @@
  * First-run install: apply the delta-capture schema, seed the type tree.
  *
  * THE SCHEMA IS NOT AUTHORED HERE AND IS NOT COMMITTED HERE.
- * `APK:PODS/APK:BareMetal/backend/Core/SQL/schema/delta-capture.mariadb.sql` is the single source,
+ * `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql` is the single source,
  * one of three mirrors that must change together. `deploy.py` copies it in as
  * `schema.mariadb.sql` at upload time — the same staging pattern the oneScope
  * tier uses for its seed file — so this folder never carries a second copy for
@@ -85,7 +85,7 @@ function apk_schema_installed($pdo) {
 function apk_install($pdo) {
     if (!is_file(APK_SCHEMA_FILE)) {
         apk_fail(500, 'schema.mariadb.sql is not on this host', array(
-            'detail' => 'deploy.py stages it from APK:PODS/APK:BareMetal/backend/Core/SQL/schema/delta-capture.mariadb.sql. '
+            'detail' => 'deploy.py stages it from PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql. '
                       . 'A hand-uploaded API folder will not have it.',
         ));
     }

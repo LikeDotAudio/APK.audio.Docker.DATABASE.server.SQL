@@ -12,12 +12,15 @@
 # `desktopfit` and `shots` lanes do: a developer without Docker is not the
 # person to tell about it.
 #
-#   ./APK:PODS/Server:Storage:SQL database/SRC/APK:API/tests/run.sh
+#   ./PODS/POD.database/DATABASE.server.SQL/SRC/API/tests/run.sh
 set -uo pipefail
 
 API_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REPO_ROOT="$(cd "$API_DIR/../../../.." && pwd)"
-SCHEMA="$REPO_ROOT/APK:PODS/APK:BareMetal/SRC/Core/SQL/schema/delta-capture.mariadb.sql"
+# SRC/API → SRC → DATABASE.server.SQL → POD.database → PODS → the APK.audio root.
+REPO_ROOT="$(cd "$API_DIR/../../../../.." && pwd)"
+# The single source of the delta-capture schema (NODE.BareMetal). Also what
+# Dockerfile.php, Dockerfile.node and WEB.Frontend-Assets' deploy.py read.
+SCHEMA="$REPO_ROOT/PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql"
 DB=apkapi-test-db
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -40,7 +43,7 @@ trap cleanup EXIT
 
 # The installer reads the schema from beside itself; deploy.py stages it the
 # same way at upload time. Copying rather than committing is what keeps this
-# folder from carrying a second copy of a file that has three mirrors.
+# folder from carrying a second copy: SRC/API/schema.mariadb.sql is gitignored.
 cp "$SCHEMA" "$API_DIR/schema.mariadb.sql"
 
 cat > "$API_DIR/config.php" <<'CFG'

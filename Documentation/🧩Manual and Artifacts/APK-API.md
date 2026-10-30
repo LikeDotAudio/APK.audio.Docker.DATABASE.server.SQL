@@ -233,17 +233,16 @@ the plots would draw.
 3. **Check it**: `curl https://apk.audio/APK:API/health` → `"schema":
    "installed"`.
 
-### The schema is staged — and today also committed
+### The schema is staged, never committed
 
 `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql`
 is the single source — one of three mirrors that change together. `deploy.py`
 (`PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py`) copies it in as
 `schema.mariadb.sql` at upload time and hard-fails if it is missing.
 
-**A copy is also tracked in this repository** at `SRC/API/schema.mariadb.sql`
-(byte-identical to the source on 2026-10-30). The deploy overwrites it, so it
-cannot ship stale, but it can drift in git; the intent was that this folder
-carries no second copy.
+`SRC/API/schema.mariadb.sql` is **gitignored**: `deploy.py` and `tests/run.sh`
+both write it there from the source, so a stale second copy cannot live in git
+(untracked 2026-10-30, when it was still byte-identical).
 
 ---
 
@@ -266,12 +265,10 @@ true of Python.
 ./PODS/POD.database/DATABASE.server.SQL/SRC/API/tests/run.sh
 ```
 
-⚠️ **The runner cannot find its schema today.** It computes the repository root
-four levels above `SRC/API` (that lands on `PODS/`, one short) and then looks for
-`APK:PODS/APK:BareMetal/SRC/Core/SQL/schema/delta-capture.mariadb.sql`, a
-pre-pod path. Both need correcting before the suite can run; until then it
-fails on the missing schema (or skips, without Docker). The `check.sh apkapi`
-lane it used to hang off no longer exists.
+The runner finds the APK.audio root five levels above `SRC/API` and copies the
+schema from `NODE.BareMetal` beside the installer. It fails (never skips) when
+that file is missing, and skips without Docker. Last run 2026-10-30:
+`PASSED 26 (26 passed, 0 failed)` unit, `PASSED (21 passed, 0 failed)` HTTP.
 
 There is no PHP and no MariaDB on a workstation here and the target is cPanel
 PHP 7.4, so `php -l` proves nothing that matters. The runner stands up
@@ -315,7 +312,7 @@ message — which carries the DSN and the user — is never returned to a caller
 PODS/POD.database/DATABASE.server.SQL/SRC/API/
 ├── index.php              front controller: config, routing, CORS, the gate, PDO
 ├── config.sample.php      the shape; config.php lives only on the host
-├── schema.mariadb.sql     tracked copy of the delta-capture schema (see above)
+├── schema.mariadb.sql     staged copy of the delta-capture schema, gitignored (see above)
 ├── .htaccess              rewrite, Authorization passthrough, deny config/sql/tests
 ├── .user.ini              post_max_size — an oversized body is discarded SILENTLY
 ├── lib/

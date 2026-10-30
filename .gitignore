@@ -3,3 +3,7 @@
 # This rule used to sit in the superproject's .gitignore under the pre-pod path,
 # where it could not reach this repository at all. PLAN-3320.01.
 SRC/API/config.php
+# The delta-capture schema, staged beside the installer by tests/run.sh and by
+# WEB.Frontend-Assets' deploy.py from NODE.BareMetal's single source. Never a
+# tracked second copy.
+SRC/API/schema.mariadb.sql
