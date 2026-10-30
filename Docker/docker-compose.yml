@@ -1,7 +1,7 @@
 # DATABASE.server.SQL — Consolidated SQL Database Server & Storage Web Tier.
 #
 # Robust, unified MariaDB architecture behind ProxySQL with schema one-shot,
-# nightly hot backup, Scanalyzer PHP API, and web portal.
+# nightly hot backup, the Database Browser PHP tier, and web portal.
 #
 # ARCHITECTURE:
 #   ProxySQL is ALWAYS the front door (`sql-proxy:3306` on Docker bridge, and
@@ -198,7 +198,8 @@ services:
 
   # ── STORAGE WEB & API TIER ────────────────────────────────────────────────
 
-  # PHP-FPM tier for Scanalyzer / APK:API endpoints
+  # PHP-FPM tier for this stack's own routes (/api/db/*). Scanalyzer's corpus
+  # endpoints are its own stack, scan-api (PLAN-3424.01).
   php:
     build:
       context: "../../../.."

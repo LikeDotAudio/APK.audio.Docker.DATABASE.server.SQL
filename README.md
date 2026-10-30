@@ -35,7 +35,7 @@ which reaches the database through the same ProxySQL.
 | `SQL-Proxy` | ProxySQL. **The one address** (`sql-proxy:3306`, host `127.0.0.1:${SQL_CLUSTER_PORT:-3306}`). Healthy means "has a writer". |
 | `SQL-Schema-Init` | Applies the `delta-capture` and `scanalyzer` schemas through the proxy on every `up` (`SRC/tools/apply-schemas.sh`). Idempotent; exits 0. |
 | `SQL-Backup` | `mariadb-backup` once a day at `SQL_CLUSTER_BACKUP_AT_UTC` (default `07:30` UTC) to a **host** directory, keeping the newest `SQL_CLUSTER_BACKUP_KEEP` (7) files; then deletes data older than `SQL_CLUSTER_RETENTION_DAYS` (7, `0` = keep all). Shell for the maintenance tools. |
-| `Storage-PHP` | PHP-FPM on `php:9000`: the Scanalyzer corpus endpoints (`/srv/scan-api`, copied from `SCANALYZER.Like.audio`) and the Database Browser routes (`/srv/apk-api`, from `SRC/api/`). |
+| `Storage-PHP` | PHP-FPM on `php:9000`: the Database Browser routes (`/srv/apk-api`, from `SRC/api/`), and nothing from another repository. Scanalyzer's corpus endpoints are its own stack, `scan-api` (`SCANALYZER.Like.audio/Docker`, PLAN-3424.01). |
 | `Storage-Portal` | nginx on port 8080: the static trees, plus the routes below. |
 
 ### What `Storage-Portal` serves (`SRC/nginx.conf`)
@@ -45,7 +45,7 @@ which reaches the database through the same ProxySQL.
 | `/` | Static, autoindexed: the root `index.html`, `status.html`, `Documentation/`, `FrontEnd/`, `BareMetal/`, `manager/` — all **copied in at build time** (`Docker/Dockerfile`), plus the `APK:*` alias symlinks and a generated `status.json` |
 | `/APK:OS/`, `/OS/`, `/APK:Softapps/`, `/Softapps/` | proxied to `web-static:80` (`Portal-WebStatic`, WEB.Frontend-Assets) — the bare spellings rewritten onto `/APK:…`. Not in this image: `OS/` and `Softapps/` are empty placeholders so `status.json` and `apps.sh` still list them (PLAN-3421.01) |
 | `/api/instrument(s)`, `/api/device(s)`, `/api/os/`, `/api/komands` | proxied to `os-api:8080` (`Portal-OsApi`, on the shared network) |
-| `/api/(db_status\|get_peaks\|upload_peak).php` | `Storage-PHP` → `/srv/scan-api/` |
+| `/api/(db_status\|get_peaks\|upload_peak).php` | Scanalyzer's `scan-api:9000` → `/srv/scan-api/` (its own stack; resolved per request, so 502 while it is down) |
 | `/api/db/tables`, `/api/db/query` | `Storage-PHP` → `/srv/apk-api/db/` (read-only SQL: first word must be SELECT/SHOW/DESCRIBE/DESC/EXPLAIN, one statement) |
 | any other `*.php` | `404` — never executed, never served as text |
 
@@ -139,6 +139,9 @@ What this stack actually does, and where:
 - **State lives in volumes pinned by `name:`** (Dockers law 7): `apk-audio_sql-node-{1,2,3}-data`.
 - **Backups land outside Docker.** `SQL-Backup` mounts the node datadirs read-only and writes to a host path,
   so a volume prune cannot take the backups with the data — compose `sql-backup`.
+- **Another app's code is that app's stack.** The PHP image runs only this repository's `SRC/api/`;
+  Scanalyzer's endpoints are built and run from Scanalyzer's repository and reached by name (`scan-api`), so this
+  stack builds without that checkout — `Docker/Dockerfile.php`, `SRC/nginx.conf` (PLAN-3424.01).
 - **Whitelist, not blacklist.** `/api/db/query` accepts only read first-words and one statement, and caps rows
   in the reader; the portal executes only named PHP routes and 404s every other `.php` — `SRC/api/db/query.php`,
   `SRC/nginx.conf`.

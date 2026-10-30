@@ -1,10 +1,8 @@
 # The stack PHP tier — php-fpm behind the portal nginx, and nothing else.
 #   docker compose -f 'APK:PODS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d --build
-# WHY IT EXISTS: Storage-Portal is nginx:alpine over static trees, and SCAN three
-# endpoints are copied into that document root by Vite publicDir. nginx with no
-# PHP handler serves a .php file as BYTES — the browser got source text back,
-# JSON.parse threw, and every "is the database there" check reported offline
-# while MariaDB sat healthy in the same project.
+# WHY IT EXISTS: the shell's Database Browser (/api/db/tables, /api/db/query)
+# is PHP, and Storage-Portal is nginx:alpine over static trees with no PHP of
+# its own. It runs this stack's SRC/api/ and nothing from any other repository.
 # ⚠️ THE BUILD CONTEXT IS THE REPO ROOT (`context: ../..`), so every COPY below
 #    is repo-root-relative. The code could not be bind-mounted: every candidate
 #    source path carries a colon and compose renders even the long form back
@@ -38,12 +36,11 @@ RUN { \
 
 EXPOSE 9000
 
-# SCAN three corpus endpoints, and ONLY those three. `public/api/` is the whole
-# of what Vite publishes; `Web_Front/tools/api/` is the nine hand-run database
-# scripts, one of which drops every table in the corpus — outside publicDir on
-# purpose and outside this image for the same reason. The nginx endpoint
-# whitelist is the second half, and neither half is sufficient alone.
-COPY PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Web_Front/public/api/ /srv/scan-api/
+# NOT SCANALYZER'S ENDPOINTS (PLAN-3424.01). db_status/get_peaks/upload_peak
+# used to be COPYed here out of the Scanalyzer softapp, so this image could not
+# build without that checkout and broke whenever Scanalyzer moved a folder.
+# They are Scanalyzer's own stack now (SCANALYZER.Like.audio/Docker, scan-api:9000),
+# reaching this database through sql-proxy:3306 like any other client.
 
 # This stack own routes — /api/db/tables and /api/db/query, behind the shell
 # Database Browser — plus the lib they share and the schema applier.
@@ -67,6 +64,6 @@ RUN mv /srv/apk-api/bin/apply-schema.php /opt/apk/apply-schema.php && rmdir /srv
 # there is no PHP on the host this repository is developed from, so `php -l` at
 # build time is the only lint these files get.
 RUN set -eu; \
-    for f in /srv/scan-api/*.php /srv/apk-api/db/*.php /srv/apk-api/lib/*.php /opt/apk/apply-schema.php; do \
+    for f in /srv/apk-api/db/*.php /srv/apk-api/lib/*.php /opt/apk/apply-schema.php; do \
         php -l "$f"; \
     done
