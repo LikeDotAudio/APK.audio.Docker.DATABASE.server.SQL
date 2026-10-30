@@ -7,7 +7,7 @@ Two deliveries: the **containers** on the bench, and **APK:API** on the public h
 | | |
 |---|---|
 | **Built by** | `docker compose … up -d --build` from the APK.audio root (build context `../../../..`), or DockTor's `up-stack.sh DATABASE.server.SQL`. Images: `sql-cluster-node:local`, `sql-cluster-proxy:local`, `storage-php:local`, `storage-portal:local`. |
-| **Bakes from other repos** | `Storage-Portal`: WEB.Frontend-Assets' `index.html`, `launcher/status.html`, `FrontEnd/`; NODE.BareMetal's `SRC/`; MANAGER.Docktor's `manager/web/`; the root `README.md` and `Documentation/`. Node and PHP images: NODE.BareMetal's delta-capture schema. OS and Softapps are **no longer** baked here (proxied to web-static, PLAN-3421.01), so an OS/softapp edit needs `up-stack.sh WEB.Frontend-Assets` only. |
+| **Bakes from other repos** | `Storage-Portal`: WEB.Frontend-Assets' `index.html`, `launcher/status.html`; MANAGER.Docktor's `manager/web/`; the root `README.md` and `Documentation/`. Node and PHP images: NODE.BareMetal's delta-capture schema. OS, Softapps and FrontEnd are **no longer** baked here (proxied to web-static, PLAN-3421.01 and LOOSE-storage-portal-copies), so an OS/softapp/FrontEnd edit needs `up-stack.sh WEB.Frontend-Assets` only; NODE.BareMetal's `SRC/` is not copied at all. |
 | **Tested by** | each Dockerfile runs `bash -n` / `php -l` on what it copies; `docker compose config -q` (with and without the macvlan overlay); `SQL-Schema-Init` proves every schema object exists on each `up`; `SRC/API/tests/run.sh` (below). Smoke: [SMOKE.md](../🧩Manual%20and%20Artifacts/SMOKE.md). |
 | **Lands at** | `127.0.0.1:3306` (SQL-Proxy), `127.0.0.1:8080` (Storage-Portal); volumes `apk-audio_sql-node-{1,2,3}-data`; backups in `/srv/apk-audio/sql-backups` on the host. |
 

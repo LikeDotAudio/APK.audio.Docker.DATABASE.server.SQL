@@ -43,8 +43,8 @@ The wiki — principles, architecture, delivery, the APK:API manual — is in [D
 
 | Route | Goes to |
 |---|---|
-| `/` | Static, autoindexed: the root `index.html`, `status.html`, `Documentation/`, `FrontEnd/`, `BareMetal/`, `manager/` — all **copied in at build time** (`Docker/Dockerfile`), plus the `APK:*` alias symlinks and a generated `status.json` |
-| `/APK:OS/`, `/OS/`, `/APK:Softapps/`, `/Softapps/` | proxied to `web-static:80` (`Portal-WebStatic`, WEB.Frontend-Assets) — the bare spellings rewritten onto `/APK:…`. Not in this image: `OS/` and `Softapps/` are empty placeholders so `status.json` and `apps.sh` still list them (PLAN-3421.01) |
+| `/` | Static, autoindexed: the root `index.html`, `status.html`, `Documentation/`, `manager/` — all **copied in at build time** (`Docker/Dockerfile`), plus the `APK:*` alias symlinks and a generated `status.json`. `.py`/`.rs`/`.toml`/`.lock`/`.ini`/`.sh` answer 404 (source is not a page, PLAN-3422.01) |
+| `/APK:OS/`, `/OS/`, `/APK:Softapps/`, `/Softapps/`, `/APK:FrontEnd/`, `/FrontEnd/`, `/engine/` | proxied to `web-static:80` (`Portal-WebStatic`, WEB.Frontend-Assets) — the bare OS/Softapps spellings rewritten onto `/APK:…`. Not in this image: `OS/`, `Softapps/` and `FrontEnd/` are empty placeholders so `status.json` and `apps.sh` still list them (PLAN-3421.01, LOOSE-storage-portal-copies). `BareMetal/` is gone: node source, no page |
 | `/api/instrument(s)`, `/api/device(s)`, `/api/os/`, `/api/komands` | proxied to `os-api:8080` (`Portal-OsApi`, on the shared network) |
 | `/api/(db_status\|get_peaks\|upload_peak).php` | Scanalyzer's `scan-api:9000` → `/srv/scan-api/` (its own stack; resolved per request, so 502 while it is down) |
 | `/api/db/tables`, `/api/db/query` | `Storage-PHP` → `/srv/apk-api/db/` (read-only SQL: first word must be SELECT/SHOW/DESCRIBE/DESC/EXPLAIN, one statement) |

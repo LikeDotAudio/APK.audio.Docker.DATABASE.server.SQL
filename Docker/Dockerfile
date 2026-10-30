@@ -37,22 +37,24 @@ COPY Documentation/ /usr/share/nginx/html/Documentation/
 # /APK:Softapps/ and /Softapps/ to web-static (WEB.Frontend-Assets), the one
 # image that carries both trees. A copy here was a second photograph of them,
 # stale whenever only web-static was rebuilt.
-# Successor to the old `COPY apps/` — the application trees were renamed.
-COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/FrontEnd/ /usr/share/nginx/html/FrontEnd/
-COPY PODS/POD.THICK/NODE.BareMetal/SRC/ /usr/share/nginx/html/BareMetal/
+# NO FrontEnd/ AND NO BareMetal/ EITHER (LOOSE-storage-portal-copies).
+# FrontEnd is web-static's too, so nginx.conf proxies /FrontEnd/, /APK:FrontEnd/
+# and /engine/ there, for the reason OS and Softapps are proxied. BareMetal's
+# SRC/ is the node's Rust and Python source and no page addresses it: source is
+# not a page (PLAN-3422.01), and an autoindexed copy of it only served 31 .py
+# files as text from a photograph of the node.
 
 COPY PODS/POD.manager/MANAGER.Docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
 
 # Route aliases for Nginx static serving
-RUN ln -s /usr/share/nginx/html/FrontEnd /usr/share/nginx/html/APK:FrontEnd && \
+RUN ln -s /usr/share/nginx/html/Documentation /usr/share/nginx/html/APK:Documentation && \
+    mkdir /usr/share/nginx/html/OS /usr/share/nginx/html/Softapps /usr/share/nginx/html/FrontEnd && \
+    ln -s /usr/share/nginx/html/FrontEnd /usr/share/nginx/html/APK:FrontEnd && \
     ln -s /usr/share/nginx/html/FrontEnd /usr/share/nginx/html/engine && \
-    ln -s /usr/share/nginx/html/BareMetal /usr/share/nginx/html/APK:BareMetal && \
-    ln -s /usr/share/nginx/html/Documentation /usr/share/nginx/html/APK:Documentation && \
-    mkdir /usr/share/nginx/html/OS /usr/share/nginx/html/Softapps && \
     ln -s /usr/share/nginx/html/OS /usr/share/nginx/html/APK:OS && \
     ln -s /usr/share/nginx/html/Softapps /usr/share/nginx/html/APK:Softapps
 
-# OS/ AND Softapps/ ABOVE ARE EMPTY ON PURPOSE: placeholders, never served —
+# OS/, Softapps/ AND FrontEnd/ ABOVE ARE EMPTY ON PURPOSE: placeholders, never served —
 # nginx.conf's proxy locations answer every path under them. They exist so the
 # two readers that list this html root by directory (the status.json RUN below
 # and the manager's apps.sh) still name both trees, and probe them through the
@@ -85,7 +87,7 @@ RUN date -u '+%Y-%m-%d %H:%M:%SZ' > /usr/share/nginx/html/.build-stamp
 # here, at the only moment something with a shell can see it.
 # THE TREE RULE IS THE ONE apps.sh ALREADY USES and has to stay identical, or
 # the status page and the manager disagree about what this image serves: skip
-# symlinks (FrontEnd, engine, BareMetal, Documentation are aliases), take
+# symlinks (APK:FrontEnd, engine, APK:Documentation are aliases), take
 # directories only, APK:OS first because it is the desktop.
 # ISO-8601 WITH A Z, not the human stamp above: the page subtracts it from the
 # clock, and `2026-09-05 00:33:05Z` does not parse in a browser. Both come from
