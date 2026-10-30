@@ -1,6 +1,7 @@
 -- APK.audio — Scanalyzer sample corpus — MariaDB schema.
 --
 -- Apply:  mariadb -h 127.0.0.1 -u apkaudio -p apkaudio < schema.scanalyzer.mariadb.sql
+--         (127.0.0.1:3306 is SQL-Proxy, the cluster's one published port)
 --
 -- WHAT THIS OWNS
 --   The seven tables behind SCAN's cloud corpus: one row per directory, one per
@@ -20,13 +21,14 @@
 -- is safe against a live corpus. It is NOT the reset — `init_db.php` drops and
 -- recreates, and that is the only thing in the tree that is allowed to.
 --
--- APPLIED AUTOMATICALLY ONLY ON A FRESH VOLUME. docker-compose.yml binds this
--- into /docker-entrypoint-initdb.d/, which mariadb runs when the data directory
--- is EMPTY. `apk-audio_mariadb-data` already exists, so an existing stack needs
--- one explicit apply:
+-- APPLIED ON EVERY `up`. Dockerfile.node bakes this file into the image as
+-- /opt/apk/schema/20-scanalyzer.mariadb.sql, and SQL-Schema-Init
+-- (SRC/tools/apply-schemas.sh) applies it through SQL-Proxy and proves every
+-- table exists. To apply it by hand against the running cluster, from the
+-- APK.audio root:
 --
---   docker exec -i Storage-MariaDB mariadb -uapkaudio -pDEV.DB apkaudio \
---       < 'APK:PODS/Server:Storage:SQL database/SRC/schema.scanalyzer.mariadb.sql'
+--   docker exec -i SQL-Node-1 mariadb -uapkaudio -pDEV.DB apkaudio \
+--       < 'PODS/POD.database/DATABASE.server.SQL/SRC/schema.scanalyzer.mariadb.sql'
 
 SET NAMES utf8mb4;
 
