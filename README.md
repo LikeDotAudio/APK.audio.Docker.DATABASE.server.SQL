@@ -2,13 +2,22 @@
 
 The consolidated MariaDB SQL database server and storage web tier for the APK.audio ecosystem.
 ProxySQL is **always the front door (`sql-proxy:3306` on the Docker network, and `127.0.0.1:3306` on the host)**,
-supporting two flexible operation modes:
+supporting two operation modes:
 
 1. **`PROXY 1 server` (Default)**: ProxySQL in front of a single MariaDB node (`SQL-Node-1`). Lightweight, fast startup for local development.
-2. **`PROXY 3 cluster`**: ProxySQL in front of 3 MariaDB Galera nodes (`SQL-Node-1`, `SQL-Node-2`, `SQL-Node-3`). High-availability replication and automated failover.
+2. **`PROXY 3 cluster`**: ProxySQL in front of 3 MariaDB Galera nodes (`SQL-Node-1`, `SQL-Node-2`, `SQL-Node-3`). Synchronous replication and failover.
 
 It also hosts the storage web shell (`Storage-Portal` on port 8080) and FastCGI tier (`Storage-PHP`),
-which connect directly through the local ProxySQL.
+which reaches the database through the same ProxySQL.
+
+| | |
+|---|---|
+| **Family** | DATABASE — what is stored |
+| **Category** | Database server (MariaDB 11.4 + Galera, ProxySQL 2.7.3) and storage web tier (nginx + PHP-FPM 8.3) |
+| **Pipeline Stage** | Storage — the sink of the DataBus capture (`Broker-SqlCapture` writes here) and the source for the shell's Database Browser and the Scanalyzer corpus |
+| **Web Portal Entry** | `http://<host>:8080/` (`Storage-Portal`; `PORT` overrides) — the Database Browser is `APK:OS/Data/mount-database-app`, served from it |
+| **Compose project** | `apk-audio` (shared with the core stacks) |
+| **Pod** | `PODS/POD.database/` |
 
 ```
  Broker-SqlCapture ─┐                      ┌─► SQL-Node-1  (Writer / Primary)
@@ -22,29 +31,54 @@ which connect directly through the local ProxySQL.
 | Container | What it does |
 |---|---|
 | `SQL-Node-1` | Primary MariaDB server. Serves all traffic in 1-server mode; founds the Galera cluster in 3-node cluster mode. |
-| `SQL-Node-2/3` | Galera cluster replicas (enabled with `--profile cluster` or `SQL_CLUSTER_MODE=cluster`). |
-| `SQL-Proxy` | ProxySQL. **The one address** (`sql-proxy:3306`, host port `3306`). Directs traffic to the active writer. Healthy means "has a writer". |
-| `SQL-Schema-Init` | Applies `delta-capture` and `scanalyzer` schemas through the proxy on every `up`. Idempotent; exits 0. |
-| `SQL-Backup` | Daily `mariadb-backup` from an active node to a **host** directory, keeping 7 files. Shell for maintenance tools. |
-| `Storage-PHP` | FastCGI backend for Scanalyzer / APK:API endpoints, querying `sql-proxy:3306`. |
-| `Storage-Portal` | Nginx web portal on port 8080. |
+| `SQL-Node-2/3` | Galera cluster replicas (enabled with `--profile cluster`). |
+| `SQL-Proxy` | ProxySQL. **The one address** (`sql-proxy:3306`, host `127.0.0.1:${SQL_CLUSTER_PORT:-3306}`). Healthy means "has a writer". |
+| `SQL-Schema-Init` | Applies the `delta-capture` and `scanalyzer` schemas through the proxy on every `up` (`SRC/tools/apply-schemas.sh`). Idempotent; exits 0. |
+| `SQL-Backup` | `mariadb-backup` once a day at `SQL_CLUSTER_BACKUP_AT_UTC` (default `07:30` UTC) to a **host** directory, keeping the newest `SQL_CLUSTER_BACKUP_KEEP` (7) files; then deletes data older than `SQL_CLUSTER_RETENTION_DAYS` (7, `0` = keep all). Shell for the maintenance tools. |
+| `Storage-PHP` | PHP-FPM on `php:9000`: the Scanalyzer corpus endpoints (`/srv/scan-api`, copied from `SCANALYZER.Like.audio`) and the Database Browser routes (`/srv/apk-api`, from `SRC/api/`). |
+| `Storage-Portal` | nginx on port 8080: the static trees, plus the routes below. |
+
+### What `Storage-Portal` serves (`SRC/nginx.conf`)
+
+| Route | Goes to |
+|---|---|
+| `/` | Static, autoindexed: the root `index.html`, `status.html`, `Documentation/`, `OS/`, `FrontEnd/`, `BareMetal/`, `Softapps/`, `manager/` — all **copied in at build time** (`Docker/Dockerfile`), plus the `APK:*` alias symlinks and a generated `status.json` |
+| `/api/instrument(s)`, `/api/device(s)`, `/api/os/`, `/api/komands` | proxied to `os-api:8080` (`Portal-OsApi`, on the shared network) |
+| `/api/(db_status\|get_peaks\|upload_peak).php` | `Storage-PHP` → `/srv/scan-api/` |
+| `/api/db/tables`, `/api/db/query` | `Storage-PHP` → `/srv/apk-api/db/` (read-only SQL: first word must be SELECT/SHOW/DESCRIBE/DESC/EXPLAIN, one statement) |
+| any other `*.php` | `404` — never executed, never served as text |
+
+Because `OS/` and `Softapps/` are baked in, edits there need this stack rebuilt (`up-stack.sh DATABASE.server.SQL`).
+
+### `SRC/API/` — the apk.audio host tier (not run by this stack)
+
+`SRC/API/` (upper case) is **APK:API**, the PHP front controller deployed by FTPS to `https://apk.audio/APK:API/`
+by `PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py`. Routes: `/health`, `/install`, `/bus/now`,
+`/bus/topics`, `/bus/deltas`, `/bus/sessions`, `/bus/types`. No container here runs it; `SRC/api/` (lower case)
+is the unrelated in-container tier above. See `DOCS/🧩Manual and Artifacts/APK-API.md`.
 
 ## Run
 
 ### Mode 1: PROXY 1 server (Default)
 ```bash
-docker compose -f 'APK:PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' up -d --build
+docker compose -f 'PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' up -d --build
 docker exec SQL-Backup cluster-status.sh
 ```
 
-### Mode 2: PROXY 3 cluster (High Availability)
+### Mode 2: PROXY 3 cluster
 ```bash
-docker compose -f 'APK:PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' --profile cluster up -d --build
+SQL_CLUSTER_MODE=cluster docker compose -f 'PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' --profile cluster up -d --build
 docker exec SQL-Backup cluster-status.sh
 ```
-Or set `COMPOSE_PROFILES=cluster` (and `SQL_CLUSTER_MODE=cluster`) in your environment / `.env`.
+Or set `COMPOSE_PROFILES=cluster` and `SQL_CLUSTER_MODE=cluster` in your environment / `.env`.
 
-From the host, connect directly to **`mysql://apkaudio:…@127.0.0.1:3306/apkaudio`** (standard MySQL port).
+### LAN overlay
+`Docker/docker-compose.macvlan.yml` adds a macvlan NIC (static `44.44.44.x`) to each service while keeping its
+bridge NIC; its header explains the shim and why the addresses must be reserved out of the DHCP pool.
+
+From the host, connect to **`mysql://apkaudio:DEV.DB@127.0.0.1:3306/apkaudio`** (`MARIADB_USER`,
+`MARIADB_PASSWORD`, `MARIADB_DATABASE` override). Builds use the repository root as context, so run from the
+APK.audio checkout.
 
 ## Tools (inside `SQL-Backup`)
 
@@ -54,3 +88,61 @@ From the host, connect directly to **`mysql://apkaudio:…@127.0.0.1:3306/apkaud
 | `backup.sh now` | Take a backup immediately. |
 | `restore-verify.sh [file]` | Unpack, prepare and start a **private** server on a backup to verify row counts. |
 | `migrate-from-storage.sh` | One-time copy tool from legacy standalone tables. |
+
+## Files
+
+| Path | What |
+|---|---|
+| `Docker/docker-compose.yml` | The stack (both modes); `Docker/docker-compose.macvlan.yml` the LAN overlay |
+| `Docker/Dockerfile.node` · `Dockerfile.proxy` · `Dockerfile.php` · `Dockerfile` | MariaDB node + tools · ProxySQL · PHP-FPM · nginx portal |
+| `SRC/node/` | `galera.cnf`, `galera-start.sh` (single vs cluster bootstrap), `cluster-users.sh` (monitor/backup/app users) |
+| `SRC/proxy/` | `proxysql-start.sh` renders `proxysql.cnf.template` from `SQL_CLUSTER_PEERS` |
+| `SRC/tools/` | `apply-schemas.sh`, `backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh` |
+| `SRC/schema.scanalyzer.mariadb.sql` | The Scanalyzer schema (this repo authors it) |
+| `SRC/api/` | `db/tables.php`, `db/query.php`, `lib/connect.php`, `bin/apply-schema.php` → `/srv/apk-api`, `/opt/apk` |
+| `SRC/API/` | APK:API for the cPanel host (see above), with `tests/` |
+| `SRC/nginx.conf` | The portal site |
+
+The delta-capture schema is **not** authored here: both images copy it from
+`PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql`.
+
+## Testing
+
+- Shell scripts: `bash -n` passes on every `SRC/**/*.sh` (2026-10-30); the Dockerfiles also `bash -n` /
+  `php -l` what they copy, so a syntax error fails the build.
+- `docker compose -f Docker/docker-compose.yml config -q` passes, with and without the macvlan overlay.
+- `SRC/API/tests/run.sh` runs the APK:API suites against MariaDB 10.6 + php:7.4 in Docker. **It cannot find
+  its schema today** (root computed one level short, pre-pod schema path) — see the manual.
+
+## Philosophy
+
+What this stack actually does, and where:
+
+- **One address for the database.** Every client — capture, PHP, host — goes through `sql-proxy:3306`; nodes
+  are never addressed directly, so single and cluster mode look the same from outside —
+  `Docker/docker-compose.yml` header, `SRC/proxy/proxysql-start.sh`.
+- **Optional weight is a profile, not a second file** (Dockers law 5): nodes 2 and 3 are `profiles: ["cluster"]`.
+- **One-shot tasks exit clean** (Dockers law 6): `SQL-Schema-Init` is `restart: "no"`, applies schemas through
+  the proxy and proves each object exists — `SRC/tools/apply-schemas.sh`.
+- **Schemas are idempotent and never drop.** `CREATE … IF NOT EXISTS` / `CREATE OR REPLACE VIEW` only; expected
+  objects are read out of the files, not typed — `SRC/tools/apply-schemas.sh` header.
+- **One copy of each schema, baked from its author.** `Dockerfile.node` and `Dockerfile.php` copy the
+  delta-capture schema straight from `NODE.BareMetal`, never into this folder (but see the loose end on
+  `SRC/API/schema.mariadb.sql`).
+- **Configuration is COPYed at build time** (Dockers law 8): every script, config and served tree is in the
+  image; the only bind mount is the backup directory on the host — `Docker/Dockerfile*`, `sql-backup` volumes.
+- **State lives in volumes pinned by `name:`** (Dockers law 7): `apk-audio_sql-node-{1,2,3}-data`.
+- **Backups land outside Docker.** `SQL-Backup` mounts the node datadirs read-only and writes to a host path,
+  so a volume prune cannot take the backups with the data — compose `sql-backup`.
+- **Whitelist, not blacklist.** `/api/db/query` accepts only read first-words and one statement, and caps rows
+  in the reader; the portal executes only named PHP routes and 404s every other `.php` — `SRC/api/db/query.php`,
+  `SRC/nginx.conf`.
+- **Say what the gate is.** Both PHP tiers state in their headers that they are not access control —
+  `SRC/api/db/query.php`, `SRC/API/index.php`.
+- **Caches must ask first.** `Cache-Control: no-cache` on everything so a stale shell module is revalidated —
+  `SRC/nginx.conf` header.
+
+## Roadmap
+
+No plans live here. Open work for this stack is on the ecosystem roadmap,
+`Documentation/🛣Roadmap/roadmap.htm` in the APK.audio repository.

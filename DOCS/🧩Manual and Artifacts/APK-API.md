@@ -1,12 +1,12 @@
 # APK:API — the tier apk.audio actually executes
 
-`APK:DOCKERS/Server:Storage:SQL database/SRC/APK:API/` · deployed to `https://apk.audio/APK:API/`
+`PODS/POD.database/DATABASE.server.SQL/SRC/API/` · deployed to `https://apk.audio/APK:API/`
 
 ---
 
 ## Why this exists
 
-`APK:DOCKERS/APK:audio:WebPortal/SRC/APK:OS/server.py` serves twenty-odd `/api/*` routes. **None of them run on
+`PODS/POD.THIN/WEB.OsApi/SRC/server.py` serves twenty-odd `/api/*` routes. **None of them run on
 apk.audio.** The site is an FTPS drop of static files — `deploy.py` says so in
 its own header — so `build_os_manifests.py` freezes the answers to
 `/api/displays`, `/api/apps` and `/api/os/modules` into `APK:OS/system/*.json`
@@ -29,7 +29,7 @@ DataBus delta capture through here; the MQTT bridge writes it here.
 
 ### Why not just connect the browser to the broker
 
-It already tries. `APK:FrontEnd/comMQTT/connectionPool.js` builds
+It already tries. `PODS/POD.THIN/WEB.Frontend-Assets/SRC/FrontEnd/comMQTT/connectionPool.js` builds
 `wss://<host>/mqtt` whenever the page is served over HTTPS from a real
 hostname — and `https://apk.audio/mqtt` is a 404, because a `wss` endpoint
 needs a reverse proxy and FTPS shared hosting cannot run one. A shell opened on
@@ -233,19 +233,23 @@ the plots would draw.
 3. **Check it**: `curl https://apk.audio/APK:API/health` → `"schema":
    "installed"`.
 
-### The schema is staged, not committed
+### The schema is staged — and today also committed
 
-`APK:BareMetal/SQL/schema/delta-capture.mariadb.sql` is the single source —
-one of three mirrors that change together. `deploy.py` copies it in as
-`schema.mariadb.sql` at upload time, so this folder never carries a second copy
-for the two trees to drift apart in. **Absent locally is normal**, and the
-installer says so rather than pretending the schema is empty.
+`PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql`
+is the single source — one of three mirrors that change together. `deploy.py`
+(`PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py`) copies it in as
+`schema.mariadb.sql` at upload time and hard-fails if it is missing.
+
+**A copy is also tracked in this repository** at `SRC/API/schema.mariadb.sql`
+(byte-identical to the source on 2026-10-30). The deploy overwrites it, so it
+cannot ship stale, but it can drift in git; the intent was that this folder
+carries no second copy.
 
 ---
 
 ## Deploying
 
-`deploy.py` uploads `APK:DOCKERS/Server:Storage:SQL database/SRC/APK:API` → `APK:API/` beside the shell and
+`PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py` uploads `PODS/POD.database/DATABASE.server.SQL/SRC/API` → `APK:API/` beside the shell and
 the engine. It stages the schema first and **hard-fails** if the mirror is
 missing, rather than shipping an API whose installer points at nothing.
 
@@ -259,9 +263,15 @@ true of Python.
 ## Testing
 
 ```bash
-./.apk.scripts/check.sh apkapi          # the lane
-'./APK:DOCKERS/Server:Storage:SQL database/SRC/APK:API/tests/run.sh'  # directly
+./PODS/POD.database/DATABASE.server.SQL/SRC/API/tests/run.sh
 ```
+
+⚠️ **The runner cannot find its schema today.** It computes the repository root
+four levels above `SRC/API` (that lands on `PODS/`, one short) and then looks for
+`APK:PODS/APK:BareMetal/SRC/Core/SQL/schema/delta-capture.mariadb.sql`, a
+pre-pod path. Both need correcting before the suite can run; until then it
+fails on the missing schema (or skips, without Docker). The `check.sh apkapi`
+lane it used to hang off no longer exists.
 
 There is no PHP and no MariaDB on a workstation here and the target is cPanel
 PHP 7.4, so `php -l` proves nothing that matters. The runner stands up
@@ -284,7 +294,7 @@ missing schema mirror is a hard failure inside it, never a skip.
 **One shared secret, on reads and writes alike, and it ships inside the browser
 bundle.** Anyone who views source can read it and can therefore POST deltas as
 well as read them. That is a deterrent, not authentication — the same posture
-`APK:Softapps/oneScope/app-api/index.php` documents for its tier, and it was
+oneScope's `app-api/index.php` documents for its tier, and it was
 chosen deliberately here.
 
 **Do not describe this API as access-controlled.** If that becomes untrue, the
@@ -302,9 +312,10 @@ message — which carries the DSN and the user — is never returned to a caller
 ## Layout
 
 ```
-APK:DOCKERS/Server:Storage:SQL database/SRC/APK:API/
+PODS/POD.database/DATABASE.server.SQL/SRC/API/
 ├── index.php              front controller: config, routing, CORS, the gate, PDO
 ├── config.sample.php      the shape; config.php lives only on the host
+├── schema.mariadb.sql     tracked copy of the delta-capture schema (see above)
 ├── .htaccess              rewrite, Authorization passthrough, deny config/sql/tests
 ├── .user.ini              post_max_size — an oversized body is discarded SILENTLY
 ├── lib/
@@ -320,7 +331,7 @@ APK:DOCKERS/Server:Storage:SQL database/SRC/APK:API/
 
 ## See also
 
-- `APK:BareMetal/SQL/schema/delta-capture.mariadb.sql` — the schema, and the
+- `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql` — the schema, and the
   reasoning behind every column
-- `APK:Softapps/oneScope/app-api/` — the same pattern on the sibling host
-- `APK:DOCKERS/Server:Broker:MQTT/SRC/mosquitto.conf` — the LAN broker the bridge listens to
+- oneScope's `app-api/` — the same pattern on the sibling host (not in this checkout)
+- `PODS/POD.databus/DATABUS.Broker.MQTT/SRC/mosquitto.conf` — the LAN broker the bridge listens to

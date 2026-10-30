@@ -1,38 +1,31 @@
-# Contract Bindings Specification — `DATABASE.server.SQL`
+# Contract Bindings — `DATABASE.server.SQL`
 
-Part of the **APK.audio** system-wide contracts enforcer framework (`APK:PODS/contracts`).
-
----
-
-## 📜 Contract Binding Philosophy
-
-All messages, heartbeats, state announcements, and control commands in `DATABASE.server.SQL` MUST conform strictly to the global contract rules defined in `APK:PODS/contracts`.
-
-### 1. Mailbox Topic Structure
-- **`incoming/{leaf}`** (*Module -> Bus*): Reports item state, telemetry, discoveries, and test results.
-- **`outgoing/{leaf}`** (*Bus -> Module*): Subscribes to commands, setpoints, and test executions.
-
-```text
-APK.audio/System/Protocols/DATABASE.server.SQL/incoming/{state,detail,interface,telemetry,discovered,selftest_result}
-APK.audio/System/Protocols/DATABASE.server.SQL/outgoing/{command,enable,selftest_run}
-```
-
-### 2. Retain Policy Rules
-- **Conclusions & Positions (`retain = True`)**: `state`, `detail`, `interface`, `selftest`, `selftest_result`, `enable`.
-- **Samples & Gestures (`retain = False`)**: `telemetry`, `discovered`, `command`, `selftest_run`.
+Part of the **APK.audio** contracts framework (`contracts/` at the APK.audio repository root:
+`@apkaudio/contracts` for TypeScript, `apkaudio-contracts` for Rust, `apkaudio_contracts` for Python).
 
 ---
 
-## 🔌 Language Binding Integrations
+## This stack has no bus binding
 
-- **Rust**: Link `apkaudio-contracts` crate (`APK:PODS/contracts/rust`)
-- **TypeScript / Node**: Import `@apkaudio/contracts` package (`APK:PODS/contracts`)
-- **Python**: Import `apkaudio_contracts` module (`APK:PODS/contracts/python`)
+No container here connects to the MQTT broker, and there is no
+`APK.audio/System/Protocols/DATABASE.server.SQL/...` mailbox. The bus reaches this database through
+`Broker-SqlCapture` (stack `PODS/POD.databus/DATABUS.Broker.MQTT`), which subscribes to the broker and writes
+the delta capture through `sql-proxy:3306`. `SRC/API/index.php` says the same of the host tier:
+*never speak MQTT — the bridge holds the broker connection and posts here.*
 
----
+## The contracts this stack does keep
 
-## 🛡️ Enforced Verification
-Run the system contracts validator:
-```bash
-./.apk.scripts/check.sh comprotocols
-```
+| Contract | Defined in | Read / written by |
+|---|---|---|
+| **SQL on `sql-proxy:3306`** (host `127.0.0.1:3306`), database `apkaudio` | `Docker/docker-compose.yml` | `Broker-SqlCapture`, `Storage-PHP`, host clients |
+| **The delta-capture schema** (`bus_identity`, deltas, sessions, the `bus_now` / `bus_coverage` views) | `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql` | applied by `SRC/tools/apply-schemas.sh` |
+| **The Scanalyzer schema** | `SRC/schema.scanalyzer.mariadb.sql` | `SCANALYZER.Like.audio` PHP endpoints |
+| **HTTP `GET /api/db/tables`, `POST /api/db/query`** (`{"sql","limit"}` → `{columns, rows, rowCount, ms, sql}`) | `SRC/api/db/*.php` | `APK:OS/Data/mount-database-app` |
+| **APK:API `/bus/{now,topics,deltas,sessions,types}`** on apk.audio, `X-Api-Key` | `SRC/API/` | the shell on the public site; the bridge posts deltas |
+
+Every key in the delta capture is a UUIDv7 minted by the caller; neither PHP tier mints one
+(`SRC/API/lib/guid.php` validates, does not mint).
+
+## Validation
+
+The contracts validator runs from the repository root: `npm --prefix contracts run validate`.
