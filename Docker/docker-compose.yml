@@ -244,6 +244,12 @@ services:
       APKAUDIO_LOG_DIR: /logs/Storage-Portal
     volumes:
       - apk-audio-logs:/logs
+      # NODE.BareMetal's frames-relay sockets: nginx.conf's /api/frames/ location
+      # dials frames.sock, as the gateway does (reads only on this port).
+      - type: volume
+        source: frames-socket
+        target: /run/apk-frames
+        read_only: true
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
@@ -266,3 +272,7 @@ volumes:
   apk-audio-logs:
     name: apk-audio-logs
     external: true
+  # shared with NODE.BareMetal (frames-relay) and WEB.Traffic-Router; not
+  # external, so the portal still comes up on a host where the node never ran
+  frames-socket:
+    name: apkaudio_frames-socket
