@@ -36,11 +36,12 @@
    AND IT IS NOW ALSO CHECKED WITHOUT STARTING ANYTHING. This array was, until
    PLAN-1001.01, the only statement of what the shared database owes its
    dependants, and the only way to test it was to run the containers and watch
-   what restart-looped. `APK:BareMetal/Core/SQL/test/check-schema-union.py`
+   what restart-looped. `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/test/check-schema-union.py`
    reads the SQL each dependant actually executes off disk and refuses a table
    that no row below promises — so a third stack joins by adding a row HERE and
-   a source root THERE, and forgetting either one is a red lane rather than an
-   outage. It runs in check.sh's `apkapi` lane, with no database. */
+   a source root THERE, and forgetting either one is a red check rather than an
+   outage. It ran in the old check.sh `apkapi` lane (retired in 2240c51e5); nothing runs
+   it now, and by hand it refuses: it still looks for an APK:PODS/ root. */
 $SCHEMAS = array(
     array(
         'label'  => 'scanalyzer',

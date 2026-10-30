@@ -8,8 +8,8 @@
 # that runs the real driver against the real engine. `php -l` proves nothing
 # about a BINARY(16) round trip or a foreign key firing in the right order.
 #
-# SKIPS rather than fails when Docker is absent, for the reason check.sh's
-# `desktopfit` and `shots` lanes do: a developer without Docker is not the
+# SKIPS rather than fails when Docker is absent, for the reason the old check.sh's
+# `desktopfit` and `shots` lanes did (retired in 2240c51e5): a developer without Docker is not the
 # person to tell about it.
 #
 #   ./PODS/POD.database/DATABASE.server.SQL/SRC/API/tests/run.sh
