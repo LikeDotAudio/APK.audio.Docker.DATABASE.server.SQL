@@ -15,7 +15,7 @@ which reaches the database through the same ProxySQL.
 | **Family** | DATABASE — what is stored |
 | **Category** | Database server (MariaDB 11.4 + Galera, ProxySQL 2.7.3) and storage web tier (nginx + PHP-FPM 8.3) |
 | **Pipeline Stage** | Storage — the sink of the DataBus capture (`Broker-SqlCapture` writes here) and the source for the shell's Database Browser and the Scanalyzer corpus |
-| **Web Portal Entry** | `http://<host>:8080/` (`Storage-Portal`; `PORT` overrides) — the Database Browser is `APK:OS/Data/mount-database-app`, served from it |
+| **Web Portal Entry** | `http://127.0.0.1:8080/` (`Storage-Portal`; loopback unless `STORAGE_PORTAL_BIND` widens it, `PORT` moves it) — the Database Browser is `APK:OS/Data/mount-database-app`, served from it |
 | **Compose project** | `apk-audio` (shared with the core stacks) |
 | **Pod** | `PODS/POD.database/` |
 
@@ -36,7 +36,7 @@ which reaches the database through the same ProxySQL.
 | `SQL-Schema-Init` | Applies the `delta-capture` and `scanalyzer` schemas through the proxy on every `up` (`SRC/tools/apply-schemas.sh`). Idempotent; exits 0. |
 | `SQL-Backup` | `mariadb-backup` once a day at `SQL_CLUSTER_BACKUP_AT_UTC` (default `07:30` UTC) to a **host** directory, keeping the newest `SQL_CLUSTER_BACKUP_KEEP` (7) files; then deletes data older than `SQL_CLUSTER_RETENTION_DAYS` (7, `0` = keep all). Shell for the maintenance tools. |
 | `Storage-PHP` | PHP-FPM on `php:9000`: the Database Browser routes (`/srv/apk-api`, from `SRC/api/`), and nothing from another repository. Scanalyzer's corpus endpoints are its own stack, `scan-api` (`SCANALYZER.Like.audio/Docker`, PLAN-3424.01). |
-| `Storage-Portal` | nginx on port 8080: the static trees, plus the routes below. |
+| `Storage-Portal` | nginx on `127.0.0.1:8080`: the static trees, plus the routes below. `/api/db/query` reads any table, which is why the bind is loopback. |
 
 ### What `Storage-Portal` serves (`SRC/nginx.conf`)
 

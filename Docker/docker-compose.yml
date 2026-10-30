@@ -227,7 +227,11 @@ services:
       retries: 3
       start_period: 5s
 
-  # Web portal front end on port 8080
+  # Web portal front end on port 8080.
+  # ⚠️ LOOPBACK BY DEFAULT (Dockers doctrine: bridge + 127.0.0.1 mappings). This
+  #    port serves /api/db/query, which lets whoever reaches it SELECT any table
+  #    in the cluster; on every interface that was the whole LAN. Widen with
+  #    STORAGE_PORTAL_BIND=0.0.0.0 deliberately, never by editing this line.
   apk-audio:
     build:
       context: "../../../.."
@@ -235,7 +239,7 @@ services:
     image: storage-portal:local
     container_name: Storage-Portal
     ports:
-      - "${PORT:-8080}:80"
+      - "${STORAGE_PORTAL_BIND:-127.0.0.1}:${PORT:-8080}:80"
     environment:
       APKAUDIO_LOG_DIR: /logs/Storage-Portal
     volumes:
