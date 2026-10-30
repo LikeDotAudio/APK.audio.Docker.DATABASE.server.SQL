@@ -38,7 +38,7 @@ host 127.0.0.1 ────┘                          └─▶ SQL-Node-3 ─
                                                   ▲ ro datadirs
                                         SQL-Backup ┘──▶ ${SQL_CLUSTER_BACKUP_DIR:-/srv/apk-audio/sql-backups}
 
-browser ─▶ Storage-Portal :8080 ─┬─ static: index.html, status.html, Documentation/, manager/ (source types 404)
+browser ─▶ Storage-Portal :8080 ─┬─ static: index.html, status.html, Documentation/ (no LOGS/, STORAGE/, .py), manager/ (source types 404)
                                  ├─ /APK:OS/, /OS/, /APK:Softapps/, /Softapps/, /APK:FrontEnd/, /FrontEnd/, /engine/ ─▶ web-static:80
                                  ├─ /api/instrument(s), /api/device(s), /api/os/, /api/komands ─▶ os-api:8080
                                  ├─ /api/(db_status|get_peaks|upload_peak).php ─▶ scan-api:9000 (FastCGI)

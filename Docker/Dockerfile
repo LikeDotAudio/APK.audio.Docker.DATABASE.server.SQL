@@ -31,6 +31,11 @@ COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/index.html /usr/share/nginx/html/inde
 COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/launcher/status.html /usr/share/nginx/html/status.html
 
 COPY README.md /usr/share/nginx/html/README.md
+# THE WIKI, TRIMMED BY THE ROOT .dockerignore: Documentation/LOGS (the
+# apk-audio-logs bind), Documentation/STORAGE (DockTor run state) and every
+# .py beside the pages never reach this layer — run residue and source are not
+# pages (LOOSE-database-server-sql-storageportal-still-copys). This is still the
+# only image that carries the wiki, so a docs edit is still a rebuild of this one.
 COPY Documentation/ /usr/share/nginx/html/Documentation/
 # NO OS/ AND NO Softapps/ IN THIS IMAGE (PLAN-3421.01). index.html's one link
 # is ./APK%3AOS/index.html, and SRC/nginx.conf proxies /APK:OS/, /OS/,
