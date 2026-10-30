@@ -35,7 +35,9 @@ COPY README.md /usr/share/nginx/html/README.md
 # apk-audio-logs bind), Documentation/STORAGE (DockTor run state) and every
 # .py beside the pages never reach this layer — run residue and source are not
 # pages (LOOSE-database-server-sql-storageportal-still-copys). This is still the
-# only image that carries the wiki, so a docs edit is still a rebuild of this one.
+# only image that carries the wiki, so a docs edit is still a rebuild of this one
+# — or none, with the opt-in Docker/docker-compose.live.yml overlay, which binds
+# the checkout's Documentation/ read-only over this COPY.
 COPY Documentation/ /usr/share/nginx/html/Documentation/
 # NO OS/ AND NO Softapps/ IN THIS IMAGE (PLAN-3421.01). index.html's one link
 # is ./APK%3AOS/index.html, and SRC/nginx.conf proxies /APK:OS/, /OS/,

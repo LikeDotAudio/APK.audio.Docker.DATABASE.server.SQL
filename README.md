@@ -53,6 +53,10 @@ The wiki — principles, architecture, delivery, the APK:API manual — is in [D
 `OS/` and `Softapps/` are web-static's: an edit there needs `up-stack.sh WEB.Frontend-Assets`, and this stack serves it
 with no rebuild. With web-static down those two routes answer 502; the rest of the portal is unaffected.
 
+`Documentation/` is this image's own copy, so a wiki edit is a rebuild of this stack — unless the portal runs with the
+opt-in overlay `Docker/docker-compose.live.yml`, which binds `${APKAUDIO_REPO}/Documentation` read-only over the copy
+(LOGS/ and STORAGE/ masked by empty tmpfs) so an edit is served on the next request. The default stays the COPY (Dockers law 8).
+
 ### `SRC/API/` — the apk.audio host tier (not run by this stack)
 
 `SRC/API/` (upper case) is **APK:API**, the PHP front controller deployed by FTPS to `https://apk.audio/APK:API/`

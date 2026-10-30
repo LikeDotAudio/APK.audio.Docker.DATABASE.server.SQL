@@ -1,0 +1,40 @@
+# DATABASE.server.SQL — live wiki. The overlay for editing Documentation/ while
+# Storage-Portal serves it on :8080, with no rebuild.
+#     APKAUDIO_REPO="$PWD" docker compose \
+#       -f 'PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' \
+#       -f 'PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.live.yml' \
+#       up -d apk-audio
+# WHY IT EXISTS (LOOSE-database-server-sql-still-undecided-owner): Storage-Portal
+# is the only image that carries the wiki, so without this every docs edit is a
+# portal rebuild. The base file keeps COPYing Documentation/ — the image stays a
+# photograph of the tree (Dockers law 8) and that is still the default. Binding
+# a tree live is the opt-in overlay, never the default: the precedent is
+# PROTOCOL.DEV.EMBER/Docker/docker-compose.live.yml.
+# WHAT IS BOUND: ${APKAUDIO_REPO}/Documentation, read-only, over the COPY's own
+# target, so the APK:Documentation symlink, autoindex and nginx.conf's
+# `.py/.sh/...` 404 apply unchanged. LOGS/ and STORAGE/ are run residue the
+# root .dockerignore keeps out of the image; empty read-only tmpfs mounts hide
+# them here too, so the live portal serves what the built one serves.
+# THIS FILE DECLARES NO `name:`, DELIBERATELY: an overlay takes the project from
+# the file it is merged onto (stacks.sh reads a `name:` as a stack of its own).
+
+services:
+
+  apk-audio:
+    volumes:
+      - type: bind
+        source: "${APKAUDIO_REPO:?set APKAUDIO_REPO to the checkout root}/Documentation"
+        target: /usr/share/nginx/html/Documentation
+        read_only: true
+        bind:
+          propagation: rprivate
+      - type: tmpfs
+        target: /usr/share/nginx/html/Documentation/LOGS
+        read_only: true
+        tmpfs:
+          size: 4096
+      - type: tmpfs
+        target: /usr/share/nginx/html/Documentation/STORAGE
+        read_only: true
+        tmpfs:
+          size: 4096
