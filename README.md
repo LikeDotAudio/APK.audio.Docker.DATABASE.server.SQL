@@ -55,7 +55,7 @@ Because `OS/` and `Softapps/` are baked in, edits there need this stack rebuilt 
 `SRC/API/` (upper case) is **APK:API**, the PHP front controller deployed by FTPS to `https://apk.audio/APK:API/`
 by `PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py`. Routes: `/health`, `/install`, `/bus/now`,
 `/bus/topics`, `/bus/deltas`, `/bus/sessions`, `/bus/types`. No container here runs it; `SRC/api/` (lower case)
-is the unrelated in-container tier above. See `DOCS/🧩Manual and Artifacts/APK-API.md`.
+is the unrelated in-container tier above. See `Documentation/🧩Manual and Artifacts/APK-API.md`.
 
 ## Run
 
