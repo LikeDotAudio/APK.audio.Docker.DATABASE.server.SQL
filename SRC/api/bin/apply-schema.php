@@ -40,8 +40,9 @@
    reads the SQL each dependant actually executes off disk and refuses a table
    that no row below promises — so a third stack joins by adding a row HERE and
    a source root THERE, and forgetting either one is a red check rather than an
-   outage. It ran in the old check.sh `apkapi` lane (retired in 2240c51e5); nothing runs
-   it now, and by hand it refuses: it still looks for an APK:PODS/ root. */
+   outage. It ran in the old check.sh `apkapi` lane (retired in 2240c51e5); no lane
+   runs it now, but by hand it runs and goes red on a gap (`--self-test` proves it
+   still can) -- it finds the checkout by `PODS/POD.database/`. */
 $SCHEMAS = array(
     array(
         'label'  => 'scanalyzer',
