@@ -43,27 +43,19 @@ EXPOSE 9000
 # reaching this database through sql-proxy:3306 like any other client.
 
 # This stack own routes — /api/db/tables and /api/db/query, behind the shell
-# Database Browser — plus the lib they share and the schema applier.
+# Database Browser — plus the lib they share.
 COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/api/", "/srv/apk-api/"]
 
-# The schemas and the one-shot that applies them. Both live outside /srv/apk-api:
-# nothing under a document root should be a thing that writes DDL.
-COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/schema.scanalyzer.mariadb.sql", "/opt/apk/schema.scanalyzer.mariadb.sql"]
-
-# THE SECOND SCHEMA BELONGS TO ANOTHER STACK, AND THAT IS WHY IT IS COPIED HERE:
-# Broker-SqlCapture opens its capture session against THIS stack database and
-# exits 1 while bus_type is missing, so the delta-capture mirror has to be
-# provisioned by whoever provisions the database. It was hand-applied twice and
-# both times the next volume threw it away and the capture restart-looped. The
-# build context is the repo root, so the BareMetal path is reachable without a
-# second copy to drift.
-COPY ["PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql", "/opt/apk/delta-capture.mariadb.sql"]
-RUN mv /srv/apk-api/bin/apply-schema.php /opt/apk/apply-schema.php && rmdir /srv/apk-api/bin
+# NO SCHEMAS AND NO APPLIER HERE. This image used to carry both .sql files and
+# apply-schema.php for a Storage-Schema-Init one-shot; the Galera cluster moved
+# that job to SQL-Schema-Init (sql-cluster-node:local, SRC/tools/apply-schemas.sh,
+# schemas COPYed by Dockerfile.node) and nothing ran the PHP copy any more, so it
+# was deleted rather than left as a second list to drift (LOOSE-schema-union-applier).
 
 # Fail the BUILD, not the first request, on a syntax error in any endpoint:
 # there is no PHP on the host this repository is developed from, so `php -l` at
 # build time is the only lint these files get.
 RUN set -eu; \
-    for f in /srv/apk-api/db/*.php /srv/apk-api/lib/*.php /opt/apk/apply-schema.php; do \
+    for f in /srv/apk-api/db/*.php /srv/apk-api/lib/*.php; do \
         php -l "$f"; \
     done

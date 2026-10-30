@@ -108,7 +108,7 @@ APK.audio checkout.
 | `SRC/proxy/` | `proxysql-start.sh` renders `proxysql.cnf.template` from `SQL_CLUSTER_PEERS` |
 | `SRC/tools/` | `apply-schemas.sh`, `backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh` |
 | `SRC/schema.scanalyzer.mariadb.sql` | The Scanalyzer schema (this repo authors it) |
-| `SRC/api/` | `db/tables.php`, `db/query.php`, `lib/connect.php`, `bin/apply-schema.php` → `/srv/apk-api`, `/opt/apk` |
+| `SRC/api/` | `db/tables.php`, `db/query.php`, `lib/connect.php` → `/srv/apk-api` |
 | `SRC/API/` | APK:API for the cPanel host (see above), with `tests/` |
 | `SRC/nginx.conf` | The portal site |
 

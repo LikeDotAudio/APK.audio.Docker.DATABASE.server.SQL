@@ -14,12 +14,18 @@
 # SAFE ON EVERY `up`: both files are CREATE ... IF NOT EXISTS / CREATE OR
 # REPLACE VIEW throughout. It must never gain a DROP.
 #
-# THE MARIADB CLIENT, NOT A `;` SPLIT. DATABASE.server.SQL's apply-schema.php
-# splits on semicolons and says in its own comment when that stops being sound.
-# The client reads delimiters properly, and it is already in this image.
+# THE MARIADB CLIENT, NOT A `;` SPLIT. The retired apply-schema.php split on
+# semicolons, which breaks on the first DELIMITER block. The client reads
+# delimiters properly, and it is already in this image.
 #
 # THE EXPECTED OBJECTS ARE READ OUT OF THE FILES, not typed: a list written here
 # is a second statement of each schema and drifts from it.
+#
+# THE STATIC GATE READS THIS FILE. NODE.BareMetal's check-schema-union.py takes
+# SCHEMA_DIR below, the Dockerfile.node COPYs into it, and the compose service
+# whose entrypoint is this script, and refuses a dependant that queries a table
+# none of those files creates. Keep SCHEMA_DIR a plain assignment and the glob
+# as "$SCHEMA_DIR"/*.sql, or that gate stops being able to read it.
 set -uo pipefail
 
 SCHEMA_DIR=/opt/apk/schema

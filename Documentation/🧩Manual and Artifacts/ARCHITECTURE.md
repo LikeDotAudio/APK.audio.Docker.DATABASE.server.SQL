@@ -58,7 +58,7 @@ browser ─▶ Storage-Portal :8080 ─┬─ static: index.html, status.html, D
 | `SRC/proxy/` | `proxysql-start.sh`, `proxysql.cnf.template` |
 | `SRC/tools/` | `apply-schemas.sh`, `backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh` |
 | `SRC/schema.scanalyzer.mariadb.sql` | Scanalyzer's seven tables (authored here) |
-| `SRC/api/` | `db/tables.php`, `db/query.php`, `lib/connect.php`, `bin/apply-schema.php` (moved to `/opt/apk` at build) |
+| `SRC/api/` | `db/tables.php`, `db/query.php`, `lib/connect.php` → `/srv/apk-api` |
 | `SRC/nginx.conf` | the portal site |
 | `SRC/API/` | APK:API (cPanel host tier) and `tests/run.sh` |
 
