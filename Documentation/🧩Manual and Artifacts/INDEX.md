@@ -8,4 +8,6 @@ How to use it and how it is built.
 | Page | What |
 |---|---|
 | [APK-API.md](APK-API.md) | APK:API — the tier apk.audio actually executes |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture — DATABASE.server.SQL |
+| [SMOKE.md](SMOKE.md) | Smoke test — DATABASE.server.SQL |
 <!-- /wiki:index -->

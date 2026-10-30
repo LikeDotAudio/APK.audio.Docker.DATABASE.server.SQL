@@ -9,6 +9,7 @@ supporting two operation modes:
 
 It also hosts the storage web shell (`Storage-Portal` on port 8080) and FastCGI tier (`Storage-PHP`),
 which reaches the database through the same ProxySQL.
+The wiki — principles, architecture, delivery, the APK:API manual — is in [Documentation/](Documentation/README.md).
 
 | | |
 |---|---|

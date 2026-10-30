@@ -1,0 +1,68 @@
+# Architecture — DATABASE.server.SQL
+
+Two things in one compose file: the **SQL cluster** (MariaDB 11.4 + Galera behind ProxySQL 2.7.3) and the **storage
+web tier** (`Storage-PHP`, `Storage-Portal`). A third thing lives in `SRC/API/` but is not run here: **APK:API**, the
+PHP tier deployed by FTPS to `https://apk.audio/APK:API/` — its manual is [APK-API.md](APK-API.md).
+
+## Use
+
+```bash
+# from the APK.audio root (builds use it as context)
+docker compose -f 'PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' up -d --build
+SQL_CLUSTER_MODE=cluster docker compose -f '…/docker-compose.yml' --profile cluster up -d --build   # 3 nodes
+docker exec SQL-Backup cluster-status.sh
+mariadb -h 127.0.0.1 -u apkaudio -pDEV.DB apkaudio            # through SQL-Proxy
+xdg-open http://127.0.0.1:8080/                              # Storage-Portal
+```
+
+`Docker/docker-compose.macvlan.yml` adds a LAN NIC per service and keeps `Storage-Portal` on loopback with
+`ports: !override`.
+
+## Containers (project `apk-audio`)
+
+| Container | Image (Dockerfile) | Role |
+|---|---|---|
+| `SQL-Node-1` (`-2`, `-3` with `--profile cluster`) | `sql-cluster-node:local` (`Dockerfile.node`) | MariaDB; `galera-start.sh` bootstraps single or cluster; `cluster-users.sh` creates monitor/backup/app users on a fresh datadir |
+| `SQL-Proxy` | `sql-cluster-proxy:local` (`Dockerfile.proxy`, context `SRC/proxy`) | ProxySQL; healthy means it has a writer |
+| `SQL-Schema-Init` | node image | `apply-schemas.sh`: every `/opt/apk/schema/*.sql` through the proxy, then proves each object exists |
+| `SQL-Backup` | node image | daily `mariadb-backup` to a host dir, retention, and the tools (`backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh`) |
+| `Storage-PHP` | `storage-php:local` (`Dockerfile.php`) | PHP-FPM 8.3 on `:9000`, `SRC/api/` at `/srv/apk-api` |
+| `Storage-Portal` | `storage-portal:local` (`Dockerfile`) | nginx, `127.0.0.1:8080` |
+
+## Data flow
+
+```
+Broker-SqlCapture ─┐                          ┌─▶ SQL-Node-1 ─┐
+Storage-PHP ───────┼─▶ SQL-Proxy :3306 ───────┼─▶ SQL-Node-2  ├ Galera (cluster mode)
+host 127.0.0.1 ────┘                          └─▶ SQL-Node-3 ─┘
+                                                  ▲ ro datadirs
+                                        SQL-Backup ┘──▶ ${SQL_CLUSTER_BACKUP_DIR:-/srv/apk-audio/sql-backups}
+
+browser ─▶ Storage-Portal :8080 ─┬─ static: index.html, status.html, Documentation/, FrontEnd/, BareMetal/, manager/
+                                 ├─ /APK:OS/, /OS/, /APK:Softapps/, /Softapps/ ─▶ web-static:80
+                                 ├─ /api/instrument(s), /api/device(s), /api/os/, /api/komands ─▶ os-api:8080
+                                 ├─ /api/(db_status|get_peaks|upload_peak).php ─▶ scan-api:9000 (FastCGI)
+                                 ├─ /api/db/tables, /api/db/query ─▶ Storage-PHP (FastCGI)
+                                 └─ any other .php ─▶ 404
+```
+
+## Files
+
+| Path | What |
+|---|---|
+| `Docker/docker-compose.yml`, `docker-compose.macvlan.yml` | the stack; the LAN overlay |
+| `Docker/Dockerfile.node`, `.proxy`, `.php`, `Dockerfile` | node + tools, ProxySQL, PHP-FPM, nginx portal |
+| `SRC/node/` | `galera.cnf`, `galera-start.sh`, `cluster-users.sh` |
+| `SRC/proxy/` | `proxysql-start.sh`, `proxysql.cnf.template` |
+| `SRC/tools/` | `apply-schemas.sh`, `backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh` |
+| `SRC/schema.scanalyzer.mariadb.sql` | Scanalyzer's seven tables (authored here) |
+| `SRC/api/` | `db/tables.php`, `db/query.php`, `lib/connect.php`, `bin/apply-schema.php` (moved to `/opt/apk` at build) |
+| `SRC/nginx.conf` | the portal site |
+| `SRC/API/` | APK:API (cPanel host tier) and `tests/run.sh` |
+
+## Schemas
+
+| File | Author | Applied by |
+|---|---|---|
+| `delta-capture.mariadb.sql` | `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/` | `SQL-Schema-Init` (as `10-…`), APK:API installer (staged copy) |
+| `schema.scanalyzer.mariadb.sql` | this repo, `SRC/` | `SQL-Schema-Init` (as `20-…`); by hand: `docker exec -i SQL-Node-1 mariadb -uapkaudio -pDEV.DB apkaudio < PODS/POD.database/DATABASE.server.SQL/SRC/schema.scanalyzer.mariadb.sql` |
