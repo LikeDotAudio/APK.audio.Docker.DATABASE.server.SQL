@@ -19,3 +19,7 @@ The documentation for `DATABASE.server.SQL`, in the same lanes as the APK.audio 
 |---|---|
 | [CONTRACTS.md](CONTRACTS.md) | Contract Bindings — `DATABASE.server.SQL` |
 <!-- /wiki:lanes -->
+
+<!-- wiki:smoke -->
+**Smoke test** — ✅ PASS 7/7 since 2026-10-30 12:51 EDT — [results](%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
+<!-- /wiki:smoke -->
