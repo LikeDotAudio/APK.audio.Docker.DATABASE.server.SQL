@@ -42,6 +42,7 @@ browser ─▶ Storage-Portal :8080 ─┬─ static: index.html, status.html, D
                                  ├─ /APK:OS/, /OS/, /APK:Softapps/, /Softapps/, /APK:FrontEnd/, /FrontEnd/, /engine/ ─▶ web-static:80
                                  ├─ /api/instrument(s), /api/device(s), /api/os/, /api/komands ─▶ os-api:8080
                                  ├─ /api/frames/* (GET only; writes 403) ─▶ unix:frames.sock ─▶ orchestrator
+                                 ├─ /plugins/snmp/api/* (GET only; writes 403) ─▶ snmp:8140 (PLUGIN.SNMP)
                                  ├─ /api/(db_status|get_peaks|upload_peak).php ─▶ scan-api:9000 (FastCGI)
                                  ├─ /api/db/tables, /api/db/query ─▶ Storage-PHP (FastCGI)
                                  └─ any other .php ─▶ 404
