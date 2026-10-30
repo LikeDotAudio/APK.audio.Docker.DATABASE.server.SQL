@@ -32,15 +32,15 @@ COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/launcher/status.html /usr/share/nginx
 
 COPY README.md /usr/share/nginx/html/README.md
 COPY Documentation/ /usr/share/nginx/html/Documentation/
-# index.html only link is ./APK%3AOS/index.html — without this the portal serves
-# a landing page whose one navigation target 404s.
-COPY PODS/POD.THIN/OS/ /usr/share/nginx/html/OS/
+# NO OS/ AND NO Softapps/ IN THIS IMAGE (PLAN-3421.01). index.html's one link
+# is ./APK%3AOS/index.html, and SRC/nginx.conf proxies /APK:OS/, /OS/,
+# /APK:Softapps/ and /Softapps/ to web-static (WEB.Frontend-Assets), the one
+# image that carries both trees. A copy here was a second photograph of them,
+# stale whenever only web-static was rebuilt.
 # Successor to the old `COPY apps/` — the application trees were renamed.
 COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/FrontEnd/ /usr/share/nginx/html/FrontEnd/
 COPY PODS/POD.THICK/NODE.BareMetal/SRC/ /usr/share/nginx/html/BareMetal/
 
-# The Soft Apps the desktop tiles open.
-COPY PODS/POD.THIN/Softapps/ /usr/share/nginx/html/Softapps/
 COPY PODS/POD.manager/MANAGER.Docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
 
 # Route aliases for Nginx static serving
@@ -48,8 +48,15 @@ RUN ln -s /usr/share/nginx/html/FrontEnd /usr/share/nginx/html/APK:FrontEnd && \
     ln -s /usr/share/nginx/html/FrontEnd /usr/share/nginx/html/engine && \
     ln -s /usr/share/nginx/html/BareMetal /usr/share/nginx/html/APK:BareMetal && \
     ln -s /usr/share/nginx/html/Documentation /usr/share/nginx/html/APK:Documentation && \
+    mkdir /usr/share/nginx/html/OS /usr/share/nginx/html/Softapps && \
     ln -s /usr/share/nginx/html/OS /usr/share/nginx/html/APK:OS && \
     ln -s /usr/share/nginx/html/Softapps /usr/share/nginx/html/APK:Softapps
+
+# OS/ AND Softapps/ ABOVE ARE EMPTY ON PURPOSE: placeholders, never served —
+# nginx.conf's proxy locations answer every path under them. They exist so the
+# two readers that list this html root by directory (the status.json RUN below
+# and the manager's apps.sh) still name both trees, and probe them through the
+# proxy, which is where they really are.
 
 # The site config, replacing the stock one. It carries `Cache-Control: no-cache`
 COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]

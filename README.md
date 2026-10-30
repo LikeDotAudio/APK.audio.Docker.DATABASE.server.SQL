@@ -42,13 +42,15 @@ which reaches the database through the same ProxySQL.
 
 | Route | Goes to |
 |---|---|
-| `/` | Static, autoindexed: the root `index.html`, `status.html`, `Documentation/`, `OS/`, `FrontEnd/`, `BareMetal/`, `Softapps/`, `manager/` — all **copied in at build time** (`Docker/Dockerfile`), plus the `APK:*` alias symlinks and a generated `status.json` |
+| `/` | Static, autoindexed: the root `index.html`, `status.html`, `Documentation/`, `FrontEnd/`, `BareMetal/`, `manager/` — all **copied in at build time** (`Docker/Dockerfile`), plus the `APK:*` alias symlinks and a generated `status.json` |
+| `/APK:OS/`, `/OS/`, `/APK:Softapps/`, `/Softapps/` | proxied to `web-static:80` (`Portal-WebStatic`, WEB.Frontend-Assets) — the bare spellings rewritten onto `/APK:…`. Not in this image: `OS/` and `Softapps/` are empty placeholders so `status.json` and `apps.sh` still list them (PLAN-3421.01) |
 | `/api/instrument(s)`, `/api/device(s)`, `/api/os/`, `/api/komands` | proxied to `os-api:8080` (`Portal-OsApi`, on the shared network) |
 | `/api/(db_status\|get_peaks\|upload_peak).php` | `Storage-PHP` → `/srv/scan-api/` |
 | `/api/db/tables`, `/api/db/query` | `Storage-PHP` → `/srv/apk-api/db/` (read-only SQL: first word must be SELECT/SHOW/DESCRIBE/DESC/EXPLAIN, one statement) |
 | any other `*.php` | `404` — never executed, never served as text |
 
-Because `OS/` and `Softapps/` are baked in, edits there need this stack rebuilt (`up-stack.sh DATABASE.server.SQL`).
+`OS/` and `Softapps/` are web-static's: an edit there needs `up-stack.sh WEB.Frontend-Assets`, and this stack serves it
+with no rebuild. With web-static down those two routes answer 502; the rest of the portal is unaffected.
 
 ### `SRC/API/` — the apk.audio host tier (not run by this stack)
 
@@ -129,8 +131,11 @@ What this stack actually does, and where:
 - **One copy of each schema, baked from its author.** `Dockerfile.node` and `Dockerfile.php` copy the
   delta-capture schema straight from `NODE.BareMetal`, never into this folder (but see the loose end on
   `SRC/API/schema.mariadb.sql`).
-- **Configuration is COPYed at build time** (Dockers law 8): every script, config and served tree is in the
-  image; the only bind mount is the backup directory on the host — `Docker/Dockerfile*`, `sql-backup` volumes.
+- **One served copy of each tree.** The OS and the Softapps are proxied from web-static rather than copied, so
+  `:8080` and the gateway cannot serve two builds of one path — `SRC/nginx.conf`, the OS/Softapps block
+  (PLAN-3421.01).
+- **Configuration is COPYed at build time** (Dockers law 8): every script, config and served tree this stack owns
+  is in the image; the only bind mount is the backup directory on the host — `Docker/Dockerfile*`, `sql-backup` volumes.
 - **State lives in volumes pinned by `name:`** (Dockers law 7): `apk-audio_sql-node-{1,2,3}-data`.
 - **Backups land outside Docker.** `SQL-Backup` mounts the node datadirs read-only and writes to a host path,
   so a volume prune cannot take the backups with the data — compose `sql-backup`.
