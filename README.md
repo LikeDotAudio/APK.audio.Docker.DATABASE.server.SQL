@@ -121,7 +121,7 @@ APK.audio checkout.
 | `SRC/nginx.conf` | The portal site |
 
 Two schemas are **not** authored here: `Dockerfile.node` copies the delta-capture one from
-`PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql` and the Scanalyzer corpus
+`PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE.schema.SQL/schema/delta-capture.mariadb.sql` and the Scanalyzer corpus
 one from `PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Docker/schema.scanalyzer.mariadb.sql`.
 
 ## Testing

@@ -11,7 +11,7 @@ It owns the SQL storage tier: MariaDB 11.4 (one node, or a three-node Galera clu
 | Talks to | How (topic / endpoint / file / import) | Relationship |
 |---|---|---|
 | Broker-SqlCapture (DATABUS.Broker.MQTT) | SQL on `sql-proxy:3306`, delta-capture schema | Supplier (storage) |
-| NODE.BareMetal `Core/DATABASE:schema:SQL` | `Dockerfile.node:36` COPYs `delta-capture.mariadb.sql`; `SRC/API/tests/run.sh` reads it by path | Conformist (schema owned there) |
+| NODE.BareMetal `Core/DATABASE.schema.SQL` | `Dockerfile.node:36` COPYs `delta-capture.mariadb.sql`; `SRC/API/tests/run.sh` reads it by path | Conformist (schema owned there) |
 | SCANALYZER.Like.audio (`scan-api`) | reads tables from `SRC/schema.scanalyzer.mariadb.sql`, which is owned **here** | Supplier, but holding the customer's model |
 | WEB.Frontend-Assets | nginx proxies `/APK:OS/`, `/Softapps/`, `/FrontEnd/` etc. to `web-static:80` (no file COPYed since 2026-10-30) | reverse proxy |
 | Monorepo root | `Docker/Dockerfile` COPYs `README.md` and `Documentation/` (the wiki; kept by design) | file coupling, deliberate |

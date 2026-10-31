@@ -34,7 +34,7 @@ COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/tools/migrate-from-storage.sh",
 # directory in name order and reads the objects each one promises out of the
 # file itself. A third schema joins by one COPY here.
 COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/schema.ledger.mariadb.sql", "/opt/apk/schema/00-schema-ledger.mariadb.sql"]
-COPY ["PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql", "/opt/apk/schema/10-delta-capture.mariadb.sql"]
+COPY ["PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE.schema.SQL/schema/delta-capture.mariadb.sql", "/opt/apk/schema/10-delta-capture.mariadb.sql"]
 # The Scanalyzer corpus schema is SCANALYZER.Like.audio's (its domain model,
 # beside scan-api, which reads it) — COPYed from there as the delta-capture one is.
 COPY ["PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Docker/schema.scanalyzer.mariadb.sql", "/opt/apk/schema/20-scanalyzer.mariadb.sql"]

@@ -235,7 +235,7 @@ the plots would draw.
 
 ### The schema is staged, never committed
 
-`PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql`
+`PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE.schema.SQL/schema/delta-capture.mariadb.sql`
 is the single source — one of three mirrors that change together. `deploy.py`
 (`.apk.scripts/deploy.py (root)`) copies it in as
 `schema.mariadb.sql` at upload time and hard-fails if it is missing.
@@ -328,7 +328,7 @@ PODS/POD.database/DATABASE.server.SQL/SRC/API/
 
 ## See also
 
-- `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql` — the schema, and the
+- `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE.schema.SQL/schema/delta-capture.mariadb.sql` — the schema, and the
   reasoning behind every column
 - oneScope's `app-api/` — the same pattern on the sibling host (not in this checkout)
 - `PODS/POD.databus/DATABUS.Broker.MQTT/SRC/mosquitto.conf` — the LAN broker the bridge listens to

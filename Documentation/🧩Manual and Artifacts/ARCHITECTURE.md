@@ -70,7 +70,7 @@ browser ─▶ Storage-Portal :8080 ─┬─ / → 302 /APK%3AOS/; status.html 
 
 | File | Author | Applied by |
 |---|---|---|
-| `delta-capture.mariadb.sql` | `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/` | `SQL-Schema-Init` (as `10-…`), APK:API installer (staged copy) |
+| `delta-capture.mariadb.sql` | `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE.schema.SQL/schema/` | `SQL-Schema-Init` (as `10-…`), APK:API installer (staged copy) |
 | `schema.scanalyzer.mariadb.sql` | SCANALYZER.Like.audio, `Docker/` | `SQL-Schema-Init` (as `20-…`); by hand: `docker exec -i SQL-Node-1 mariadb -uapkaudio -pDEV.DB apkaudio < PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Docker/schema.scanalyzer.mariadb.sql` |
 
 ## The file store (`/api/files/`)

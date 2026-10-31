@@ -22,7 +22,7 @@ REPO_ROOT="$(cd "$API_DIR/../../../../.." && pwd)"
 # Dockerfile.php, Dockerfile.node and WEB.Frontend-Assets' deploy.py read.
 # APK_DELTA_SCHEMA points it elsewhere (a copy of this repository outside the
 # monorepo, or a schema under review) without editing this file.
-SCHEMA="${APK_DELTA_SCHEMA:-$REPO_ROOT/PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql}"
+SCHEMA="${APK_DELTA_SCHEMA:-$REPO_ROOT/PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE.schema.SQL/schema/delta-capture.mariadb.sql}"
 DB=apkapi-test-db
 
 if ! command -v docker >/dev/null 2>&1; then

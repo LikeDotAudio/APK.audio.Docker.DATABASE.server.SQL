@@ -8,7 +8,7 @@
 # WHAT IT APPLIES AND WHO OWNS IT. The files are baked into this image by
 # Dockerfile.node straight from the stack that authors them, never copied into
 # this folder, so there is one copy of each:
-#   delta-capture.mariadb.sql   APK:BareMetal Core/DATABASE:schema:SQL — Broker-SqlCapture
+#   delta-capture.mariadb.sql   APK:BareMetal Core/DATABASE.schema.SQL — Broker-SqlCapture
 #   schema.scanalyzer.mariadb.sql   SCANALYZER.Like.audio/Docker — scan-api
 #   schema.ledger.mariadb.sql   DATABASE.server.SQL/SRC — schema_migrations
 #
