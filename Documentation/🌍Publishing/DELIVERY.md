@@ -31,6 +31,11 @@ the root's `.apk.scripts/deploy_all.py`.
 - Cluster mode is opt-in by environment; nothing switches it.
 - Restoring a backup (`restore-verify.sh` only verifies) and widening `STORAGE_PORTAL_BIND` are manual decisions.
 
+## Delivered 2026-10-31: portable file names (no `:` `|` or case twins)
+
+- The monorepo now checks out on Windows and macOS: no tracked name holds `<>:"|?*`, a trailing dot or space, a device name or a case-only twin. Colon folders became dot folders (the POD.x convention).
+- The delta-capture schema path is now `…/NODE.BareMetal/SRC/Core/DATABASE.schema.SQL/schema/delta-capture.mariadb.sql`: `SRC/API/tests/run.sh` default, `installer.php`, `index.php`, `apply-schemas.sh` and the docs follow.
+
 ## Delivered from the 2026-10-30 audit
 
 Storage-Portal (`:8080`) is the bench's door-less read portal beside the gateway; Storage-PHP serves the OS shell's Database Browser (`APK:OS/Data/mount-database-app`); SQL-Schema-Init feeds Broker-SqlCapture and scan-api.
