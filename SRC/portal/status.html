@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APK.audio Portal — Status</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23141422' stroke='%2300e5ff' stroke-width='5'/><path d='M25 50 L40 28 L55 72 L70 40 L80 50' stroke='%2300e5ff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='80' cy='25' r='8' fill='%2300ff66'/></svg>">
+<!--
+  THE PORTAL'S OWN STATUS URL: http://<portal>/status.html
+
+  OWNED BY THE STORAGE-PORTAL IMAGE (DATABASE.server.SQL/SRC/portal/), moved here
+  from WEB.Frontend-Assets/SRC/launcher/ (audit 2026-10-30): it reads the
+  status.json that THIS image's Dockerfile writes and describes this image only,
+  so it lives with it, and the image no longer COPYs a sibling repository's file.
+
+  WHY THIS FILE EXISTS. Of the containers in this ecosystem exactly one had an
+  address that answered the question "are you well" — the BareMetal node's
+  supervisor, on its /status. The portal answered "are you there": nginx returns
+  200 for a tree it has been serving since a build three weeks ago, which is the
+  same sentence whether or not the thing inside it is the thing you are looking
+  for. This page is that container's account of itself.
+
+  WHAT IT CAN HONESTLY SAY, and the split matters because a status page that
+  guesses is worse than none:
+
+    · WHAT WAS BUILT — from status.json, written INTO the image by the
+      Dockerfile's last RUN. It is a photograph taken at build time and is true
+      of the image forever, which is exactly why it is worth printing: these
+      trees arrive by COPY, not by bind mount, so "why can I not see my change"
+      is answered by one timestamp.
+    · WHAT ANSWERS NOW — probed from the browser, one request per tree, at the
+      moment you load this page. This half is live and the half above is not,
+      and they are drawn in two columns for that reason.
+
+  WHAT IT MUST NOT DO. Report on another container. There is no application tier
+  behind this server — nginx.conf states that in its own header — so the broker's
+  $SYS counters and the supervisor's agent roster are unreachable from here, and
+  a card on this page reading "MQTT: up" would be a guess rendered as a fact.
+  Both have their own address; `docker scripts/endpoints.sh` is the one copy of
+  where. Do not write a port into this file.
+-->
+<style>
+  :root {
+    --ink: #e6e9ef;
+    --dim: #8b93a1;
+    --ground: #11111d;
+    --panel: #171726;
+    --edge: #2a2a40;
+    --accent: #00e5ff;
+    --ok: #00ff66;
+    --warn: #ffb300;
+    --bad: #ff5252;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 20px 60px;
+    background: var(--ground); color: var(--ink);
+    font: 14px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  main { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: var(--accent); letter-spacing: .5px; }
+  .sub { color: var(--dim); margin: 0 0 24px; }
+  section {
+    background: var(--panel); border: 1px solid var(--edge);
+    border-radius: 6px; padding: 16px 18px; margin-bottom: 16px;
+  }
+  h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px;
+    color: var(--accent); margin: 0 0 12px;
+  }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+  dt { color: var(--dim); }
+  dd { margin: 0; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; font-weight: 600; color: var(--dim);
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    padding: 0 10px 8px 0; border-bottom: 1px solid var(--edge);
+  }
+  td { padding: 7px 10px 7px 0; border-bottom: 1px solid #1e1e30; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  .tree { color: var(--ink); }
+  .state { font-weight: 700; white-space: nowrap; }
+  .running { color: var(--ok); }
+  .stopped, .down { color: var(--bad); }
+  .idle, .checking { color: var(--warn); }
+  .note { color: var(--dim); }
+  a { color: var(--accent); }
+  footer { color: var(--dim); margin-top: 28px; font-size: 12px; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>APK.audio Portal — Status</h1>
+  <p class="sub">This container's account of itself. Two halves: what was built into the image, and what answers right now.</p>
+
+  <section>
+    <h2>This image</h2>
+    <dl>
+      <dt>Built</dt><dd id="built">reading status.json…</dd>
+      <dt>Age</dt><dd id="age" class="note">—</dd>
+      <dt>Server</dt><dd id="origin" class="note">—</dd>
+      <dt>Tier</dt><dd class="note">nginx, static trees only — there is no application behind this server, so every <code>/APK:OS/api/*</code> route 404s here and the shell runs on its frozen JSON snapshots.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Served trees</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Tree</th><th>In the image</th><th>Answers now</th><th>Detail</th></tr>
+        </thead>
+        <tbody id="trees">
+          <tr><td colspan="4" class="note">reading status.json…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>What this page cannot tell you</h2>
+    <p class="note" style="margin:0">
+      The broker's clients and message counters are in mosquitto's own
+      <code>$SYS</code> tree, and the node's agent roster is on the BareMetal
+      supervisor's <code>/status</code>. Neither is reachable from a static page
+      and neither address is written into this file — the manager's
+      <code>docker scripts/endpoints.sh</code> is the one copy of where they are,
+      and <code>apps.sh</code> is what reads them.
+    </p>
+  </section>
+
+  <footer style="margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--edge);">
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-bottom: 12px;">
+      <a href="APK%3AOS/" style="color: var(--accent); font-weight: 600;">🖥️ APK:OS Desktop</a>
+      <span style="color: var(--edge-bright);">•</span>
+      <a href="APK%3ASoftapps/" style="color: var(--accent); font-weight: 600;">📱 APK:Softapps Manager</a>
+      <span style="color: var(--edge-bright);">•</span>
+      <a href="APK%3ADocumentation/" style="color: var(--accent); font-weight: 600;">📚 APK:Documentation</a>
+      <span style="color: var(--edge-bright);">•</span>
+      <a href="APK%3AFrontEnd/" style="color: var(--accent); font-weight: 600;">🎨 APK:FrontEnd</a>
+    </div>
+    <div id="checked" style="text-align: center; color: var(--dim); font-size: 11px;">—</div>
+  </footer>
+</main>
+
+<script>
+/* One probe per tree, run from the browser, so "answers now" is a real request
+   and not a re-reading of the build.
+
+   HEAD, NOT GET. These trees are the whole shell; a GET of APK:OS pulls the
+   desktop into a status page that only wanted the status line.
+
+   403 IS NOT A FAILURE. It is nginx with autoindex off over a tree that has no
+   index.html — APK:Documentation and APK:BareMetal both — and every deep link
+   into it still resolves. Painting those two red is how a whole column stops
+   being read; the manager's apps.sh makes the identical call, and it has to be
+   identical or one tree is two colours on two screens.
+
+   THE COLON IS ENCODED. `APK:OS` is a legal path segment and an illegal URL to
+   any parser that reads what is before the first colon as a scheme. It is the
+   same trap the repository hits in ffmpeg, urlsplit and docker -v. */
+(function () {
+  const state = (el, cls, text) => { el.className = 'state ' + cls; el.textContent = text; };
+
+  function classify(code) {
+    if (code >= 200 && code < 400) return ['running', 'HTTP ' + code];
+    if (code === 403) return ['running', 'HTTP 403 · no index page'];
+    if (code === 0) return ['down', 'no answer'];
+    return ['stopped', 'HTTP ' + code];
+  }
+
+  function ago(iso) {
+    const then = Date.parse(iso);
+    if (isNaN(then)) return 'unknown';
+    const seconds = Math.max(0, (Date.now() - then) / 1000);
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (days) return days + 'd ' + hours + 'h ago';
+    if (hours) return hours + 'h ' + minutes + 'm ago';
+    return minutes + 'm ago';
+  }
+
+  document.getElementById('origin').textContent = location.origin;
+
+  fetch('status.json', { cache: 'no-store' })
+    .then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.json();
+    })
+    .then(function (built) {
+      /* The stamp is written by the image and read here. An image built before
+         this file existed has no status.json at all, which lands in the catch
+         below — and says so, rather than printing a confident blank. */
+      document.getElementById('built').textContent = built.builtAt || 'not stamped';
+      document.getElementById('age').textContent = built.builtAt ? ago(built.builtAt) : '—';
+
+      const body = document.getElementById('trees');
+      body.textContent = '';
+      (built.trees || []).forEach(function (tree) {
+        const row = document.createElement('tr');
+
+        const name = document.createElement('td');
+        name.className = 'tree';
+        const link = document.createElement('a');
+        link.href = encodeURIComponent(tree) + '/';
+        link.textContent = tree;
+        name.appendChild(link);
+
+        const declared = document.createElement('td');
+        declared.className = 'state running';
+        declared.textContent = 'present';
+
+        const live = document.createElement('td');
+        state(live, 'checking', 'checking…');
+
+        const detail = document.createElement('td');
+        detail.className = 'note';
+
+        row.append(name, declared, live, detail);
+        body.appendChild(row);
+
+        fetch(encodeURIComponent(tree) + '/', { method: 'HEAD', cache: 'no-store' })
+          .then(function (response) {
+            const verdict = classify(response.status);
+            state(live, verdict[0], verdict[0]);
+            detail.textContent = verdict[1];
+          })
+          .catch(function () {
+            state(live, 'down', 'down');
+            detail.textContent = 'no answer';
+          });
+      });
+
+      if (!(built.trees || []).length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 4;
+        cell.className = 'note';
+        cell.textContent = 'status.json lists no trees — the html root was empty at build time.';
+        row.appendChild(cell);
+        body.appendChild(row);
+      }
+    })
+    .catch(function (err) {
+      document.getElementById('built').textContent = 'status.json is not in this image (' + err.message + ')';
+      document.getElementById('age').textContent = 'rebuild the portal to stamp it';
+      const body = document.getElementById('trees');
+      body.textContent = '';
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 4;
+      cell.className = 'note';
+      cell.textContent = 'Nothing to list: this page reads the tree set out of status.json, which the Dockerfile writes at build time.';
+      row.appendChild(cell);
+      body.appendChild(row);
+    });
+
+  document.getElementById('checked').textContent = 'Live checks run at page load — ' + new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC. Reload to re-probe.';
+})();
+</script>
+</body>
+</html>

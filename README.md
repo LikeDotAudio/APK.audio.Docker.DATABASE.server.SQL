@@ -34,23 +34,26 @@ The wiki — principles, architecture, delivery, the APK:API manual — is in [D
 | `SQL-Node-1` | Primary MariaDB server. Serves all traffic in 1-server mode; founds the Galera cluster in 3-node cluster mode. |
 | `SQL-Node-2/3` | Galera cluster replicas (enabled with `--profile cluster`). |
 | `SQL-Proxy` | ProxySQL. **The one address** (`sql-proxy:3306`, host `127.0.0.1:${SQL_CLUSTER_PORT:-3306}`). Healthy means "has a writer". |
-| `SQL-Schema-Init` | Applies the `delta-capture` and `scanalyzer` schemas through the proxy on every `up` (`SRC/tools/apply-schemas.sh`). Idempotent; exits 0. |
+| `SQL-Schema-Init` | Applies the `schema-ledger`, `delta-capture` and `scanalyzer` schemas through the proxy on every `up`, then every numbered migration in `SRC/migrations/` not yet in `schema_migrations` (`SRC/tools/apply-schemas.sh`). Idempotent; exits 0. |
 | `SQL-Backup` | `mariadb-backup` once a day at `SQL_CLUSTER_BACKUP_AT_UTC` (default `07:30` UTC) to a **host** directory, keeping the newest `SQL_CLUSTER_BACKUP_KEEP` (7) files; then deletes data older than `SQL_CLUSTER_RETENTION_DAYS` (7, `0` = keep all). Shell for the maintenance tools. |
-| `Storage-PHP` | PHP-FPM on `php:9000`: the Database Browser routes (`/srv/apk-api`, from `SRC/api/`), and nothing from another repository. Scanalyzer's corpus endpoints are its own stack, `scan-api` (`SCANALYZER.Like.audio/Docker`, PLAN-3424.01). |
+| `Storage-PHP` | PHP-FPM on `php:9000`: the Database Browser routes (`/srv/apk-api`, from `SRC/db-browser/`), and nothing from another repository. Scanalyzer's corpus endpoints are its own stack, `scan-api` (`SCANALYZER.Like.audio/Docker`, PLAN-3424.01). |
 | `Storage-Portal` | nginx on `127.0.0.1:8080`: the static trees, plus the routes below. `/api/db/query` reads any table, which is why the bind is loopback. |
 
 ### What `Storage-Portal` serves (`SRC/nginx.conf`)
 
 | Route | Goes to |
 |---|---|
-| `/` | Static, autoindexed: the root `index.html`, `status.html`, `Documentation/`, `manager/` — all **copied in at build time** (`Docker/Dockerfile`), plus the `APK:*` alias symlinks and a generated `status.json`. `.py`/`.rs`/`.toml`/`.lock`/`.ini`/`.sh` answer 404 (source is not a page, PLAN-3422.01) |
+| `/`, `/index.html` | a 302 to `/APK%3AOS/index.html` — the landing redirect, written in `SRC/nginx.conf` rather than copied from WEB.Frontend-Assets |
+| `/status.html`, `/status.json` | this image's own status page (`SRC/portal/status.html`) and the build stamp its Dockerfile writes |
+| `/manager*` | `404` with a note: DockTor is `http://127.0.0.1:8765/` on the bench (this port has no door; the static copy it used to serve could not reach its own API) |
+| everything else static | autoindexed: the root `README.md` and `Documentation/` (the wiki — kept here by design, see PRINCIPLES), the `APK:*` alias symlinks. `.py`/`.rs`/`.toml`/`.lock`/`.ini`/`.sh` answer 404 (source is not a page, PLAN-3422.01) |
 | `/APK:OS/`, `/OS/`, `/APK:Softapps/`, `/Softapps/`, `/APK:FrontEnd/`, `/FrontEnd/`, `/engine/` | proxied to `web-static:80` (`Portal-WebStatic`, WEB.Frontend-Assets) — the bare OS/Softapps spellings rewritten onto `/APK:…`. Not in this image: `OS/`, `Softapps/` and `FrontEnd/` are empty placeholders so `status.json` and `apps.sh` still list them (PLAN-3421.01, LOOSE-storage-portal-copies). `BareMetal/` is gone: node source, no page |
 | `/api/instrument(s)`, `/api/device(s)`, `/api/os/`, `/api/komands` | proxied to `os-api:8080` (`Portal-OsApi`, on the shared network) |
 | `/(APK:)Softapps/TIME/TIME.gantt/<name>.json` | GET/HEAD/PUT to `os-api:8080` as `/APK:Softapps/…` — the GANTT's projects live in its `apkaudio_os-gantt` volume; a GET os-api answers 404 (never saved here) falls back to web-static's shipped copy, as the gateway does (LOOSE-time-gantt-file-save-cannot). No credential on this port: the PUT is guarded only by the loopback bind; os-api writes one folder, `*.json`, ≤ 32 MiB |
 | `/api/frames/*` | GET/HEAD only, to the orchestrator through NODE.BareMetal's `frames.sock` (`apkaudio_frames-socket`, as the gateway dials it); every write 403 — save goes through the gateway, which holds the credential |
 | `/plugins/snmp/api/*` | GET/HEAD only, to PLUGIN.SNMP's engine `snmp:8140`, prefix kept — the NETWORK.Switch softapp's MIB tab and Push Log MIB half (LOOSE-storage-portal-snmp-route); `POST api/set` 403 — switch writes go through the gateway. `/plugins/snmp/ui*` 302s to the softapp. Resolved per request: 502 while the SNMP stack is down |
 | `/api/(db_status\|get_peaks\|upload_peak).php` | Scanalyzer's `scan-api:9000` → `/srv/scan-api/` (its own stack; resolved per request, so 502 while it is down) |
-| `/api/db/tables`, `/api/db/query` | `Storage-PHP` → `/srv/apk-api/db/` (read-only SQL: first word must be SELECT/SHOW/DESCRIBE/DESC/EXPLAIN/WITH, one statement, no locking reads, run inside `START TRANSACTION READ ONLY` and rolled back) |
+| `/api/db/tables`, `/api/db/query` | `Storage-PHP` → `/srv/apk-api/db/`. `tables?kind=view` lists only the named views — the stable contract a reader like the Data View should use; `kind=table` the base tables; no `kind` both (read-only SQL: first word must be SELECT/SHOW/DESCRIBE/DESC/EXPLAIN/WITH, one statement, no locking reads, run inside `START TRANSACTION READ ONLY` and rolled back) |
 | any other `*.php` | `404` — never executed, never served as text |
 
 `OS/` and `Softapps/` are web-static's: an edit there needs `up-stack.sh WEB.Frontend-Assets`, and this stack serves it
@@ -64,8 +67,8 @@ opt-in overlay `Docker/docker-compose.live.yml`, which binds `${APKAUDIO_REPO}/D
 
 `SRC/API/` (upper case) is **APK:API**, the PHP front controller deployed by FTPS to `https://apk.audio/APK:API/`
 by `PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py`. Routes: `/health`, `/install`, `/bus/now`,
-`/bus/topics`, `/bus/deltas`, `/bus/sessions`, `/bus/types`. No container here runs it; `SRC/api/` (lower case)
-is the unrelated in-container tier above. See `Documentation/🧩Manual and Artifacts/APK-API.md`.
+`/bus/topics`, `/bus/deltas`, `/bus/sessions`, `/bus/types`. No container here runs it; `SRC/db-browser/` is the
+unrelated in-container tier above (renamed from `SRC/api/`, which collided with `API/` on a case-insensitive filesystem). See `Documentation/🧩Manual and Artifacts/APK-API.md`.
 
 ## Run
 
@@ -107,9 +110,13 @@ APK.audio checkout.
 | `Docker/Dockerfile.node` · `Dockerfile.proxy` · `Dockerfile.php` · `Dockerfile` | MariaDB node + tools · ProxySQL · PHP-FPM · nginx portal |
 | `SRC/node/` | `galera.cnf`, `galera-start.sh` (single vs cluster bootstrap), `cluster-users.sh` (monitor/backup/app users) |
 | `SRC/proxy/` | `proxysql-start.sh` renders `proxysql.cnf.template` from `SQL_CLUSTER_PEERS` |
-| `SRC/tools/` | `apply-schemas.sh`, `backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh` |
-| `SRC/schema.scanalyzer.mariadb.sql` | The Scanalyzer schema (this repo authors it) |
-| `SRC/api/` | `db/tables.php`, `db/query.php`, `lib/connect.php` → `/srv/apk-api` |
+| `SRC/tools/` | `apply-schemas.sh`, `backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh`; `tests/apply-schemas.test.sh` |
+| `SRC/schema.ledger.mariadb.sql` | `schema_migrations`, the ledger of applied migrations |
+| `SRC/migrations/` | numbered, forward-only `NNNN-<what>.sql` files, applied once each (`0000-ledger-begins.sql` holds the rules) |
+| `SRC/schema.scanalyzer.mariadb.sql` | The Scanalyzer schema — held here until SCANALYZER.Like.audio takes it (handoff filed) |
+| `SRC/db-browser/` | `db/tables.php`, `db/query.php`, `lib/connect.php` → `/srv/apk-api`; `tests/` (the gate suite, not shipped) |
+| `SRC/portal/status.html` | Storage-Portal's own status page |
+| `SRC/tests/` | `run-all.sh` (every suite), `portal-routes.sh` + `portal_routes.tsv` + `portal_stub.py` (nginx route contract) |
 | `SRC/API/` | APK:API for the cPanel host (see above), with `tests/` |
 | `SRC/nginx.conf` | The portal site |
 
@@ -121,8 +128,18 @@ The delta-capture schema is **not** authored here: both images copy it from
 - Shell scripts: `bash -n` passes on every `SRC/**/*.sh` (2026-10-30); the Dockerfiles also `bash -n` /
   `php -l` what they copy, so a syntax error fails the build.
 - `docker compose -f Docker/docker-compose.yml config -q` passes, with and without the macvlan overlay.
-- `SRC/API/tests/run.sh` runs the APK:API suites against MariaDB 10.6 + php:7.4 in Docker: 26 unit and 21 HTTP
-  assertions, all passing on 2026-10-30.
+- **One command for every suite:** `PODS/POD.database/DATABASE.server.SQL/SRC/tests/run-all.sh`. Each suite builds
+  the image it tests and uses throwaway containers only (no bench container is touched, no port published):
+  - `SRC/tests/portal-routes.sh` — Storage-Portal's nginx: 28 routes (landing redirect, own status page,
+    `/manager` 404, wiki, source/`.php` 404, proxies to web-static/os-api/snmp, GANTT overlay, write refusals,
+    `Cache-Control` on every answer).
+  - `SRC/tools/tests/apply-schemas.test.sh` — SQL-Schema-Init on MariaDB 11.4: schemas proven, migration applied
+    once, idempotent second up, a new migration lands, an edited one is refused, a badly named one is refused (11).
+  - `SRC/db-browser/tests/run.sh` — `/api/db/query`'s gate in the built storage-php image against MariaDB: every
+    refusal its header promises (writes, SET/GRANT, a second statement, locking reads, a write hidden in a
+    function, INTO OUTFILE), truncation, column metadata, and `tables?kind=` (28).
+  - `SRC/API/tests/run.sh` — the APK:API suites against MariaDB 10.6 + php:7.4: 26 unit and 21 HTTP assertions.
+  All passing on 2026-10-30. No CI: run by hand before a push, like the root's checks.
 
 ## Philosophy
 
@@ -134,27 +151,28 @@ What this stack actually does, and where:
 - **Optional weight is a profile, not a second file** (Dockers law 5): nodes 2 and 3 are `profiles: ["cluster"]`.
 - **One-shot tasks exit clean** (Dockers law 6): `SQL-Schema-Init` is `restart: "no"`, applies schemas through
   the proxy and proves each object exists — `SRC/tools/apply-schemas.sh`.
-- **Schemas are idempotent and never drop.** `CREATE … IF NOT EXISTS` / `CREATE OR REPLACE VIEW` only; expected
-  objects are read out of the files, not typed — `SRC/tools/apply-schemas.sh` header.
+- **Schemas are idempotent and never drop; change is a numbered migration.** `CREATE … IF NOT EXISTS` / `CREATE OR
+  REPLACE VIEW` only; expected objects are read out of the files, not typed. A column change is a forward-only
+  `SRC/migrations/NNNN-*.sql`, applied once and checksummed in `schema_migrations` — `SRC/tools/apply-schemas.sh`.
 - **One copy of each schema, baked from its author.** `Dockerfile.node` and `Dockerfile.php` copy the
   delta-capture schema straight from `NODE.BareMetal`, never into this folder; `SRC/API/schema.mariadb.sql` is
   staged by `tests/run.sh` and `deploy.py` and is gitignored.
-- **One served copy of each tree.** The OS and the Softapps are proxied from web-static rather than copied, so
-  `:8080` and the gateway cannot serve two builds of one path — `SRC/nginx.conf`, the OS/Softapps block
-  (PLAN-3421.01).
+- **One served copy of each tree.** The OS, the Softapps and FrontEnd are proxied from web-static rather than
+  copied, so `:8080` and the gateway cannot serve two builds of one path — `SRC/nginx.conf` (PLAN-3421.01). No
+  sibling repository's file is baked into Storage-Portal; the one baked tree is the monorepo's wiki.
 - **Configuration is COPYed at build time** (Dockers law 8): every script, config and served tree this stack owns
   is in the image; the only bind mount is the backup directory on the host — `Docker/Dockerfile*`, `sql-backup` volumes.
 - **State lives in volumes pinned by `name:`** (Dockers law 7): `apk-audio_sql-node-{1,2,3}-data`.
 - **Backups land outside Docker.** `SQL-Backup` mounts the node datadirs read-only and writes to a host path,
   so a volume prune cannot take the backups with the data — compose `sql-backup`.
-- **Another app's code is that app's stack.** The PHP image runs only this repository's `SRC/api/`;
+- **Another app's code is that app's stack.** The PHP image runs only this repository's `SRC/db-browser/`;
   Scanalyzer's endpoints are built and run from Scanalyzer's repository and reached by name (`scan-api`), so this
   stack builds without that checkout — `Docker/Dockerfile.php`, `SRC/nginx.conf` (PLAN-3424.01).
 - **Whitelist, not blacklist.** `/api/db/query` accepts only read first-words and one statement, runs it in a read-only transaction the engine enforces, and caps rows
-  in the reader; the portal executes only named PHP routes and 404s every other `.php` — `SRC/api/db/query.php`,
+  in the reader; the portal executes only named PHP routes and 404s every other `.php` — `SRC/db-browser/db/query.php`,
   `SRC/nginx.conf`.
 - **Say what the gate is.** Both PHP tiers state in their headers that they are not access control —
-  `SRC/api/db/query.php`, `SRC/API/index.php`.
+  `SRC/db-browser/db/query.php`, `SRC/API/index.php`.
 - **Caches must ask first.** `Cache-Control: no-cache` on everything so a stale shell module is revalidated —
   `SRC/nginx.conf` header.
 

@@ -9,49 +9,38 @@ FROM nginx:alpine
 LABEL maintainer="Anthony P. Kuzub <4483@apkaudio.com>"
 LABEL description="APK.audio — Master Suite & Ecosystem Portal Container"
 
-# The root landing page, documentation and applications, as WHOLE top-level
-# directories rather than named files: the previous version copied three named
-# paths, all three moved during the reorganisation, and each failed the build
-# outright once it was gone. A COPY of a directory that still exists survives a
-# file being filed inside it.
-# `…/SRC/index.html`, not `index.html`: the landing page left the repo root on
-# 2026-09-03 and this line did not follow it, so the stack came down and did not
-# come back up. The page is a redirect into ./APK%3AOS/index.html, which the COPY
-# below puts at the same level, so it must land at the html ROOT.
-# The WebPortal repository is APK:web:Frontend-Assets now, its content under SRC/.
-COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/index.html /usr/share/nginx/html/index.html
+# NO SIBLING REPOSITORY'S FILES IN THIS IMAGE (audit 2026-10-30), following
+# PLAN-3421.01's OS/Softapps move:
+#   · THE LANDING PAGE (/) is nginx.conf's `location = /` redirect into
+#     /APK%3AOS/index.html — exactly what WEB.Frontend-Assets/SRC/index.html did
+#     with a meta refresh, without a copy of that file.
+#   · /status.html is THIS image's own page (SRC/portal/status.html, moved here
+#     from Frontend-Assets' launcher/): it reads the status.json written below
+#     and describes nothing else.
+#   · /manager/ is NOT DockTor's web any more: a static photograph of it could
+#     only 404 on its own /manager/api/ calls here, and DockTor (docker.sock,
+#     loopback 8765) is never served from a port with no door — nginx.conf
+#     answers /manager* with a 404 that says where DockTor is, as the gateway does.
+COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/portal/status.html", "/usr/share/nginx/html/status.html"]
 
-# THE PORTAL OWN STATUS URL, at /status.html — a root document, not a tree, and
-# the RUN at the foot of this file writes the status.json it reads.
-# WHY THE CONTAINER NEEDS ONE: of the six containers this ecosystem mounts,
-# exactly one had an address that answered "are you well". nginx answers "are
-# you there", and 200 over a tree copied out of a three-week-old build is that
-# same 200. The page states which build.
-# With the launcher now: SRC/launcher/status.html.
-COPY PODS/POD.THIN/WEB.Frontend-Assets/SRC/launcher/status.html /usr/share/nginx/html/status.html
-
+# KEPT BY DESIGN: the root README.md and Documentation/ — THE WIKI. This is the
+# one image that serves it (no other server holds the monorepo's docs), and it is
+# the monorepo's own content, not a sibling module's product. Trimmed by the
+# root .dockerignore: Documentation/LOGS (the apk-audio-logs bind),
+# Documentation/STORAGE (DockTor run state) and every .py beside the pages never
+# reach this layer (LOOSE-database-server-sql-storageportal-still-copys). A docs
+# edit is a rebuild of this image — or none, with the opt-in
+# Docker/docker-compose.live.yml overlay, which binds the checkout's
+# Documentation/ read-only over this COPY.
 COPY README.md /usr/share/nginx/html/README.md
-# THE WIKI, TRIMMED BY THE ROOT .dockerignore: Documentation/LOGS (the
-# apk-audio-logs bind), Documentation/STORAGE (DockTor run state) and every
-# .py beside the pages never reach this layer — run residue and source are not
-# pages (LOOSE-database-server-sql-storageportal-still-copys). This is still the
-# only image that carries the wiki, so a docs edit is still a rebuild of this one
-# — or none, with the opt-in Docker/docker-compose.live.yml overlay, which binds
-# the checkout's Documentation/ read-only over this COPY.
 COPY Documentation/ /usr/share/nginx/html/Documentation/
-# NO OS/ AND NO Softapps/ IN THIS IMAGE (PLAN-3421.01). index.html's one link
-# is ./APK%3AOS/index.html, and SRC/nginx.conf proxies /APK:OS/, /OS/,
-# /APK:Softapps/ and /Softapps/ to web-static (WEB.Frontend-Assets), the one
-# image that carries both trees. A copy here was a second photograph of them,
-# stale whenever only web-static was rebuilt.
+# NO OS/ AND NO Softapps/ IN THIS IMAGE (PLAN-3421.01). SRC/nginx.conf proxies
+# /APK:OS/, /OS/, /APK:Softapps/ and /Softapps/ to web-static
+# (WEB.Frontend-Assets), the one image that carries both trees.
 # NO FrontEnd/ AND NO BareMetal/ EITHER (LOOSE-storage-portal-copies).
 # FrontEnd is web-static's too, so nginx.conf proxies /FrontEnd/, /APK:FrontEnd/
-# and /engine/ there, for the reason OS and Softapps are proxied. BareMetal's
-# SRC/ is the node's Rust and Python source and no page addresses it: source is
-# not a page (PLAN-3422.01), and an autoindexed copy of it only served 31 .py
-# files as text from a photograph of the node.
-
-COPY PODS/POD.manager/MANAGER.Docktor/SRC/manager/web/ /usr/share/nginx/html/manager/
+# and /engine/ there. BareMetal's SRC/ is the node's source and no page
+# addresses it: source is not a page (PLAN-3422.01).
 
 # Route aliases for Nginx static serving
 RUN ln -s /usr/share/nginx/html/Documentation /usr/share/nginx/html/APK:Documentation && \

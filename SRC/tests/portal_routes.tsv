@@ -1,0 +1,30 @@
+# Storage-Portal's route contract: method path -> status, upstream (or - for nginx itself), and the
+# path the upstream saw / the Location (- unchecked). Run: SRC/tests/portal-routes.sh
+GET	/	302	-	/APK%3AOS/index.html
+GET	/index.html	302	-	/APK%3AOS/index.html
+GET	/status.html	200	-	-
+GET	/status.json	200	-	-
+GET	/manager/	404	-	-
+GET	/manager/api/stacks	404	-	-
+GET	/README.md	200	-	-
+GET	/Documentation/	200	-	-
+GET	/APK:Documentation/	200	-	-
+GET	/Documentation/x.py	404	-	-
+GET	/anything.php	404	-	-
+GET	/APK:OS/index.html	200	web-static	/APK:OS/index.html
+GET	/OS/index.html	200	web-static	/APK:OS/index.html
+GET	/Softapps/X/page.html	200	web-static	/APK:Softapps/X/page.html
+GET	/FrontEnd/index.html	200	web-static	/FrontEnd/index.html
+GET	/engine/x.js	200	web-static	/engine/x.js
+GET	/Softapps/TIME/TIME.gantt/p.json	200	os-api	/APK:Softapps/TIME/TIME.gantt/p.json
+PUT	/APK:Softapps/TIME/TIME.gantt/p.json	200	os-api	/APK:Softapps/TIME/TIME.gantt/p.json
+GET	/APK:Softapps/TIME/TIME.gantt/unsaved.json	200	web-static	/APK:Softapps/TIME/TIME.gantt/unsaved.json
+POST	/APK:Softapps/TIME/TIME.gantt/p.json	403	-	-
+GET	/api/os/tree	200	os-api	/api/os/tree
+GET	/api/instruments	200	os-api	/api/instruments
+GET	/plugins/snmp/api/state	200	snmp	/plugins/snmp/api/state
+POST	/plugins/snmp/api/set	403	-	-
+GET	/plugins/snmp/ui/	302	-	/APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html
+POST	/api/frames/save	403	-	-
+GET	/api/db/tables	502	-	-
+GET	/api/nothing	404	-	-

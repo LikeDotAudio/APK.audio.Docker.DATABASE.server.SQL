@@ -22,12 +22,26 @@
  * a null size and a null estimate rather than a zero; the reader must not
  * render those as "0 rows, 0 B".
  *
+ * `?kind=view` LISTS ONLY THE NAMED VIEWS — THE STABLE CONTRACT (audit
+ * 2026-10-30). A view (`bus_now`, `bus_coverage`, …) is a published shape with
+ * its own name and column list; a base table is internal and may be refactored
+ * by a numbered migration (SRC/migrations/). A reader that must survive table
+ * refactors — the shell's Data View — asks `?kind=view` and reads those; the
+ * SQL console keeps the whole roster (`?kind=table` is the other half, and no
+ * `kind` is both, as before). Any other value is a 400, not a silent "all".
+ *
  * SCOPED TO ONE DATABASE, and the name is not a parameter. `apk_db_name()` is
  * the connection's own database, so this endpoint cannot be pointed at mysql.user
  * by editing a query string.
  */
 define('APK_SQL_API', true);
 require __DIR__ . '/../lib/connect.php';
+
+$kinds = array('view' => array('VIEW'), 'table' => array('BASE TABLE', 'SYSTEM VERSIONED', 'SEQUENCE'));
+$kind = isset($_GET['kind']) ? (string) $_GET['kind'] : '';
+if ($kind !== '' && !isset($kinds[$kind])) {
+    apk_error('kind must be "view" or "table" (or absent for both)', 400);
+}
 
 $pdo = apk_db();
 $schema = apk_db_name();
@@ -70,6 +84,7 @@ foreach ($cols->fetchAll() as $c) {
 
 $out = array();
 foreach ($rows as $t) {
+    if ($kind !== '' && !in_array($t['type'], $kinds[$kind], true)) { continue; }
     $out[] = array(
         'name'        => $t['name'],
         'isView'      => $t['type'] === 'VIEW',
@@ -83,4 +98,4 @@ foreach ($rows as $t) {
     );
 }
 
-apk_json(array('status' => 'online', 'database' => $schema, 'tables' => $out));
+apk_json(array('status' => 'online', 'database' => $schema, 'kind' => $kind === '' ? 'all' : $kind, 'tables' => $out));

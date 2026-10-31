@@ -10,6 +10,8 @@ its line. Ecosystem rules are cited from the root
 | **Optional weight is a profile** (law 5). | `profiles: ["cluster"]` on nodes 2 and 3, `Docker/docker-compose.yml:81`, `:97` |
 | **One-shot tasks exit clean** (law 6). | `SQL-Schema-Init`, `restart: "no"` at `Docker/docker-compose.yml:150` |
 | **Schemas are idempotent, never drop; expected objects are read from the files, not typed.** | `SRC/tools/apply-schemas.sh` header and its `sed`/`mapfile` loop |
+| **A shape change is a numbered, forward-only migration**, applied once and checksummed; an edited applied migration stops schema-init. | `SRC/schema.ledger.mariadb.sql`, `SRC/migrations/0000-ledger-begins.sql`, the migrations loop in `SRC/tools/apply-schemas.sh`; `SRC/tools/tests/apply-schemas.test.sh` |
+| **Views are the published shape; tables are internal.** A reader that must survive refactors lists `?kind=view`. | `SRC/db-browser/db/tables.php` header |
 | **One copy of each schema, baked from its author.** delta-capture comes from NODE.BareMetal; scanalyzer is authored here; the APK:API's copy is staged, never tracked. | `Docker/Dockerfile.node:36-37`, `Docker/Dockerfile.php:51,60`; `.gitignore` (`SRC/API/schema.mariadb.sql`); `SRC/API/tests/run.sh` |
 | **One served copy of each tree.** OS and Softapps are proxied from web-static, not baked here. | `location /APK:OS/` … `/Softapps/` at `SRC/nginx.conf:77-99` (PLAN-3421.01) |
 | **Upstreams resolved per request**, so the portal starts without its neighbours. | `resolver 127.0.0.11` at `SRC/nginx.conf:69`, `set $scan_api` |
@@ -17,12 +19,12 @@ its line. Ecosystem rules are cited from the root
 | **State in volumes pinned by name** (law 7). | `apk-audio_sql-node-{1,2,3}-data`, `volumes:` block |
 | **Backups land outside Docker**, from read-only datadir mounts. | `SQL-Backup`, `read_only: true` at `Docker/docker-compose.yml:181-189` |
 | **Another app's code is that app's stack.** Scanalyzer's PHP runs in `scan-api`, reached by name. | `location ~ /api/(db_status\|get_peaks\|upload_peak)\.php$` in `SRC/nginx.conf`; `Docker/Dockerfile.php` (PLAN-3424.01) |
-| **Whitelist, not blacklist.** Read-only first words, one statement, rows capped by the reader; only named `.php` routes execute. | `$allowed` at `SRC/api/db/query.php:72`, semicolon refusal at `:66-69`, row cap in the fetch loop; `return 404` after the named PHP locations in `SRC/nginx.conf` |
-| **Read-only is the engine's word, not the gate's.** `/api/db/query` runs inside `START TRANSACTION READ ONLY` and rolls back, and refuses locking reads; the app user has no FILE privilege, so `INTO OUTFILE` is refused too. | `SRC/api/db/query.php:77-99` (LOOSE-database-server-sql-the-apidbquery-gate) |
+| **Whitelist, not blacklist.** Read-only first words, one statement, rows capped by the reader; only named `.php` routes execute. | `$allowed` at `SRC/db-browser/db/query.php:72`, semicolon refusal at `:66-69`, row cap in the fetch loop; `return 404` after the named PHP locations in `SRC/nginx.conf` |
+| **Read-only is the engine's word, not the gate's.** `/api/db/query` runs inside `START TRANSACTION READ ONLY` and rolls back, and refuses locking reads; the app user has no FILE privilege, so `INTO OUTFILE` is refused too. | `SRC/db-browser/db/query.php:77-99` (LOOSE-database-server-sql-the-apidbquery-gate); every refusal tested by `SRC/db-browser/tests/run.sh` |
 | **Loopback by default.** The portal that serves `/api/db/query` binds `127.0.0.1` unless widened on purpose. | `${STORAGE_PORTAL_BIND:-127.0.0.1}` in `Docker/docker-compose.yml` (LOOSE-database-server-sql-compose) |
 | **No door, no writes.** Auth is the gateway's; this port has none, so the orchestrator's `/api/frames/*` and the switch engine's `/plugins/snmp/api/*` are proxied for reads only and every write is refused. | `location /api/frames/` and `location /plugins/snmp/api/` with `limit_except GET` in `SRC/nginx.conf` (LOOSE-database-server-sql-storageportal-8080-nginx, LOOSE-storage-portal-snmp-route) |
 | **Caches must ask first.** | `add_header Cache-Control "no-cache" always` at `SRC/nginx.conf:28` |
-| **Say what the gate is.** Both PHP tiers state they are not access control. | headers of `SRC/api/db/query.php`, `SRC/API/index.php` |
+| **Say what the gate is.** Both PHP tiers state they are not access control. | headers of `SRC/db-browser/db/query.php`, `SRC/API/index.php` |
 
 ## Where the code bends a rule
 
@@ -31,5 +33,15 @@ its line. Ecosystem rules are cited from the root
   still unguarded — anyone who reaches the portal reads every table — so the loopback bind stays load-bearing.
 - **DockTor's `endpoints.sh` still lists Storage-Portal as `http://{host}:8080`**; off the bench host that row no
   longer opens since the bind moved to loopback (DockTor's repo, not this one).
-- **`Docker/Dockerfile` copies the APK.audio root's `README.md` and `Documentation/`**, so the portal image depends on
-  the monorepo checkout as build context, not on this repository alone.
+- **Kept by design: `Docker/Dockerfile` copies the APK.audio root's `README.md` and `Documentation/`** (the wiki).
+  This image is the only server of the monorepo's docs, and the wiki is the monorepo's own content rather than a
+  sibling module's product, so it is baked here (or bound live by `Docker/docker-compose.live.yml`). Every other
+  baked sibling file is gone (audit 2026-10-30): the landing page is a redirect, the status page is this repo's own,
+  and DockTor's web is not served. The portal image therefore still needs the monorepo checkout as build context.
+- **Kept by design: two PHP tiers with their own helpers.** `SRC/db-browser/` runs in the Storage-PHP container
+  (credentials from the environment, replies `{status, error}` that the shell's Database Browser reads), and
+  `SRC/API/` is deployed alone to the cPanel host (credentials from `config.php`, replies `{error}` under an API key).
+  They ship to different hosts with different config sources and reply contracts, so sharing one `lib/` would make
+  each deploy carry the other's code; the case collision (`api/` vs `API/`) is fixed by the rename to `db-browser/`.
+- **The Scanalyzer schema is still held here** until SCANALYZER.Like.audio takes it (handoff filed); then
+  `Dockerfile.node` COPYs it from there as it does the delta-capture schema.

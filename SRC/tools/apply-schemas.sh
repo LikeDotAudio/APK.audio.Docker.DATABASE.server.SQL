@@ -5,14 +5,21 @@
 # apply-schemas.sh — SQL-Schema-Init's whole command. Applies every schema the
 # cluster owes its dependants, THROUGH SQL-Proxy, then proves each object exists.
 #
-# WHAT IT APPLIES AND WHO OWNS IT. Both files are baked into this image by
+# WHAT IT APPLIES AND WHO OWNS IT. The files are baked into this image by
 # Dockerfile.node straight from the stack that authors them, never copied into
 # this folder, so there is one copy of each:
 #   delta-capture.mariadb.sql   APK:BareMetal Core/DATABASE:schema:SQL — Broker-SqlCapture
-#   schema.scanalyzer.mariadb.sql   DATABASE.server.SQL/SRC — the PHP tier
+#   schema.scanalyzer.mariadb.sql   DATABASE.server.SQL/SRC (until SCANALYZER.Like.audio takes it) — scan-api
+#   schema.ledger.mariadb.sql   DATABASE.server.SQL/SRC — schema_migrations
 #
-# SAFE ON EVERY `up`: both files are CREATE ... IF NOT EXISTS / CREATE OR
-# REPLACE VIEW throughout. It must never gain a DROP.
+# SAFE ON EVERY `up`: the schema files are CREATE ... IF NOT EXISTS / CREATE OR
+# REPLACE VIEW throughout. They must never gain a DROP.
+#
+# AND THEN THE MIGRATIONS (audit 2026-10-30): every MIGRATION_DIR/NNNN-*.sql
+# in name order that schema_migrations has no row for is applied ONCE and
+# recorded with its sha256. A recorded file whose text changed stops the init
+# (forward-only: fix with the next number). This is the path a column change
+# takes — see SRC/migrations/0000-ledger-begins.sql for the rules.
 #
 # THE MARIADB CLIENT, NOT A `;` SPLIT. The retired apply-schema.php split on
 # semicolons, which breaks on the first DELIMITER block. The client reads
@@ -29,6 +36,7 @@
 set -uo pipefail
 
 SCHEMA_DIR=/opt/apk/schema
+MIGRATION_DIR="${APK_MIGRATION_DIR:-/opt/apk/migrations}"
 db="${SQL_CLUSTER_DATABASE:-apkaudio}"
 
 cnf="$(mktemp)"; chmod 600 "$cnf"; trap 'rm -f "$cnf"' EXIT
@@ -80,4 +88,34 @@ for file in "$SCHEMA_DIR"/*.sql; do
 done
 
 echo "schema-init: $(IFS='|'; echo "${report[*]}" | sed 's/|/ | /g') in $db"
-[ "$ok" = 1 ]
+[ "$ok" = 1 ] || exit 1
+
+# ---- the migrations: forward-only, once each, checksummed ---------------------
+applied=0; held=0
+for file in "$MIGRATION_DIR"/*.sql; do
+    [ -e "$file" ] || continue
+    name="$(basename "$file")"
+    version="${name%%-*}"
+    if ! [[ "$version" =~ ^[0-9]{4}$ ]] || [ "$version" = "$name" ]; then
+        echo "schema-init: migration $name is not named NNNN-<what>.sql" >&2
+        exit 1
+    fi
+    sum="$(sha256sum "$file" | cut -d' ' -f1)"
+    recorded="$(q -N -B -e "SELECT sha256 FROM schema_migrations WHERE version='$version'" "$db")" || exit 1
+    if [ -n "$recorded" ]; then
+        if [ "$recorded" != "$sum" ]; then
+            echo "schema-init: migration $name was applied with other text (ledger $recorded, file $sum) — never edit an applied migration; fix forward with the next number" >&2
+            exit 1
+        fi
+        held=$((held + 1))
+        continue
+    fi
+    if ! q "$db" < "$file"; then
+        echo "schema-init: migration $name failed to apply (it runs again on the next up)" >&2
+        exit 1
+    fi
+    q -e "INSERT INTO schema_migrations (version, name, sha256) VALUES ('$version', '$name', '$sum')" "$db" || exit 1
+    applied=$((applied + 1))
+    echo "schema-init: migration $name applied"
+done
+echo "schema-init: migrations — $applied applied now, $held already in the ledger"

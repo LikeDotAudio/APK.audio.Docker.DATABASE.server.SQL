@@ -33,8 +33,14 @@ COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/tools/migrate-from-storage.sh",
 # THE SCHEMAS, FROM THEIR AUTHORS. apply-schemas.sh applies every *.sql in this
 # directory in name order and reads the objects each one promises out of the
 # file itself. A third schema joins by one COPY here.
+COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/schema.ledger.mariadb.sql", "/opt/apk/schema/00-schema-ledger.mariadb.sql"]
 COPY ["PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql", "/opt/apk/schema/10-delta-capture.mariadb.sql"]
 COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/schema.scanalyzer.mariadb.sql", "/opt/apk/schema/20-scanalyzer.mariadb.sql"]
+
+# THE MIGRATIONS (audit 2026-10-30): numbered, forward-only, applied once each by
+# apply-schemas.sh after the schemas above and recorded in schema_migrations
+# (00-schema-ledger). See SRC/migrations/0000-ledger-begins.sql.
+COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/migrations/", "/opt/apk/migrations/"]
 
 # Fail the BUILD on a shell syntax error, not the first start of a node.
 RUN chmod 755 /usr/local/bin/*.sh /docker-entrypoint-initdb.d/10-cluster-users.sh \

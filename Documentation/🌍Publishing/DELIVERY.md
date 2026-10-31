@@ -7,8 +7,8 @@ Two deliveries: the **containers** on the bench, and **APK:API** on the public h
 | | |
 |---|---|
 | **Built by** | `docker compose … up -d --build` from the APK.audio root (build context `../../../..`), or DockTor's `up-stack.sh DATABASE.server.SQL`. Images: `sql-cluster-node:local`, `sql-cluster-proxy:local`, `storage-php:local`, `storage-portal:local`. |
-| **Bakes from other repos** | `Storage-Portal`: WEB.Frontend-Assets' `index.html`, `launcher/status.html`; MANAGER.Docktor's `manager/web/`; the root `README.md` and `Documentation/`. Node and PHP images: NODE.BareMetal's delta-capture schema. OS, Softapps and FrontEnd are **no longer** baked here (proxied to web-static, PLAN-3421.01 and LOOSE-storage-portal-copies), so an OS/softapp/FrontEnd edit needs `up-stack.sh WEB.Frontend-Assets` only; NODE.BareMetal's `SRC/` is not copied at all. A `Documentation/` edit is a rebuild of this stack, or none with the opt-in `Docker/docker-compose.live.yml` overlay (read-only bind of the wiki over the copy). |
-| **Tested by** | each Dockerfile runs `bash -n` / `php -l` on what it copies; `docker compose config -q` (with and without the macvlan overlay); `SQL-Schema-Init` proves every schema object exists on each `up`; `SRC/API/tests/run.sh` (below). Smoke: [SMOKE.md](../🧩Manual%20and%20Artifacts/SMOKE.md). |
+| **Bakes from other repos** | `Storage-Portal`: only the root `README.md` and `Documentation/` (the wiki, kept by design); the landing page is an nginx redirect and the status page is `SRC/portal/status.html`. Node image: NODE.BareMetal's delta-capture schema. OS, Softapps and FrontEnd are **no longer** baked here (proxied to web-static, PLAN-3421.01 and LOOSE-storage-portal-copies), so an OS/softapp/FrontEnd edit needs `up-stack.sh WEB.Frontend-Assets` only; NODE.BareMetal's `SRC/` is not copied at all. A `Documentation/` edit is a rebuild of this stack, or none with the opt-in `Docker/docker-compose.live.yml` overlay (read-only bind of the wiki over the copy). |
+| **Tested by** | `SRC/tests/run-all.sh` — portal routes, schema applier + migration ledger, the Database Browser's gate, and APK:API (below), each on throwaway containers; each Dockerfile runs `bash -n` / `php -l` on what it copies; `docker compose config -q` (with and without the macvlan overlay); `SQL-Schema-Init` proves every schema object exists on each `up`. Smoke: [SMOKE.md](../🧩Manual%20and%20Artifacts/SMOKE.md). |
 | **Lands at** | `127.0.0.1:3306` (SQL-Proxy), `127.0.0.1:8080` (Storage-Portal); volumes `apk-audio_sql-node-{1,2,3}-data`; backups in `/srv/apk-audio/sql-backups` on the host. |
 
 ## APK:API (public host)
@@ -25,8 +25,18 @@ the root's `.apk.scripts/deploy_all.py`.
 
 ## Not automated
 
-- No CI workflow; `tests/run.sh` is run by hand.
+- No CI workflow; `SRC/tests/run-all.sh` is run by hand before a push (the root verifies nothing on purpose).
 - `config.php` on the cPanel host (DB password, both keys) is written by hand; the first `/install` is a manual POST
   with the install key.
 - Cluster mode is opt-in by environment; nothing switches it.
 - Restoring a backup (`restore-verify.sh` only verifies) and widening `STORAGE_PORTAL_BIND` are manual decisions.
+
+## Delivered from the 2026-10-30 audit
+
+Storage-Portal (`:8080`) is the bench's door-less read portal beside the gateway; Storage-PHP serves the OS shell's Database Browser (`APK:OS/Data/mount-database-app`); SQL-Schema-Init feeds Broker-SqlCapture and scan-api.
+
+- **Storage-Portal stops photographing siblings** — `Docker/Dockerfile` no longer COPYs WEB.Frontend-Assets' `index.html` (nginx `location = /` redirects to `/APK%3AOS/index.html`) or `launcher/status.html` (moved into this repo as `SRC/portal/status.html`, the page that describes this image) or DockTor's `manager/web/` (a static copy that could only 404 on its own API; `/manager*` now answers a 404 that says where DockTor is, as the gateway does). The root wiki stays: *Kept by design* (PRINCIPLES.md — the only server of the monorepo's docs). Verified: `docker build` of `Docker/Dockerfile`, and `SRC/tests/portal-routes.sh` → 28/28.
+- **Schema version ledger** — `SRC/schema.ledger.mariadb.sql` (`schema_migrations`) is applied first; `apply-schemas.sh` then applies each `SRC/migrations/NNNN-*.sql` once, records its sha256, and refuses an edited applied migration or a badly named one; `Dockerfile.node` bakes both. A column change now has a path that keeps the "never DROP in a base schema" rule. Verified: `docker build` of `Dockerfile.node`; `SRC/tools/tests/apply-schemas.test.sh` on MariaDB 11.4 → 11/11.
+- **Tests for the read-only gate** — `SRC/db-browser/tests/run.sh` runs `gate.test.php` in the built storage-php image against MariaDB: writes, SET/GRANT, multi-statement, FOR UPDATE / FOR SHARE / LOCK IN SHARE MODE, a write hidden in a function (engine 1792), INTO OUTFILE, truncation, clamped limit, empty-result columns, and the `tables` roster. `SRC/tests/run-all.sh` is the one command for every suite (no CI by design — the root verifies nothing; run before push). Verified: 28/28, APK:API 21/21 HTTP + unit suite passing; `APK_DELTA_SCHEMA` lets `API/tests/run.sh` run outside the monorepo.
+- **The two PHP tiers no longer collide** — `SRC/api/` is renamed `SRC/db-browser/` (Dockerfile.php COPYs `db/` and `lib/` to the same `/srv/apk-api`), so `api/` and `API/` cannot clash on a case-insensitive filesystem. The helpers stay per tier: *Kept by design* (different hosts, config sources and reply contracts — PRINCIPLES.md). Verified: `docker build` of `Dockerfile.php` (its `php -l` pass) and the gate suite. Handoff filed for NODE.BareMetal's `check-schema-union.py` root path.
+- **Named views for the Data View** — `GET /api/db/tables?kind=view` lists only the named views (`bus_now`, `bus_coverage`, …), the stable shape; `kind=table` the internal tables; no `kind` both, as before; any other value 400. Verified: gate suite rows. The OS shell's Data View is asked to use it (handoff filed to POD.THIN/OS).

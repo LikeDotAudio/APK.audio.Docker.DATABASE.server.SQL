@@ -1,0 +1,16 @@
+-- 0000 — the ledger begins. Changes nothing; its row in schema_migrations is
+-- the proof that the migration path ran on this cluster.
+--
+-- HOW TO WRITE THE NEXT ONE (0001-<what>.sql, then 0002-…):
+--   · FORWARD ONLY. Never edit or delete a file once a cluster has applied it:
+--     apply-schemas.sh compares its sha256 with the ledger row and refuses.
+--   · SAFE TO RE-RUN UP TO ITS OWN FAILURE POINT. DDL commits as it goes in
+--     MariaDB, so a migration that fails half-way runs again from the top on the
+--     next `up` — use ADD COLUMN IF NOT EXISTS, CREATE … IF NOT EXISTS,
+--     DROP … IF EXISTS, so the re-run lands where the first one stopped.
+--   · A DROP IS ALLOWED HERE, and only here: deliberately, numbered, reviewed —
+--     never in a base schema file, which runs on every `up`.
+--   · A table that leaves or changes shape behind a published VIEW keeps the
+--     view's column list (CREATE OR REPLACE VIEW in the same migration): views
+--     are what readers like the shell's Data View depend on.
+DO 0;

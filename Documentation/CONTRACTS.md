@@ -19,8 +19,9 @@ the delta capture through `sql-proxy:3306`. `SRC/API/index.php` says the same of
 |---|---|---|
 | **SQL on `sql-proxy:3306`** (host `127.0.0.1:3306`), database `apkaudio` | `Docker/docker-compose.yml` | `Broker-SqlCapture`, `Storage-PHP`, host clients |
 | **The delta-capture schema** (`bus_identity`, deltas, sessions, the `bus_now` / `bus_coverage` views) | `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql` | applied by `SRC/tools/apply-schemas.sh` |
+| **The migration ledger** | `SRC/schema.ledger.mariadb.sql` (`schema_migrations`), `SRC/migrations/NNNN-*.sql` | SQL-Schema-Init; anyone changing a table's shape |
 | **The Scanalyzer schema** | `SRC/schema.scanalyzer.mariadb.sql` | `SCANALYZER.Like.audio` PHP endpoints |
-| **HTTP `GET /api/db/tables`, `POST /api/db/query`** (`{"sql","limit"}` → `{columns, rows, rowCount, ms, sql}`) | `SRC/api/db/*.php` | `APK:OS/Data/mount-database-app` |
+| **HTTP `GET /api/db/tables`, `POST /api/db/query`** (`{"sql","limit"}` → `{columns, rows, rowCount, ms, sql}`) | `SRC/db-browser/db/*.php` (`tables?kind=view` = the named views, the stable shape for readers; `kind=table`, or none for both) | `APK:OS/Data/mount-database-app` |
 | **APK:API `/bus/{now,topics,deltas,sessions,types}`** on apk.audio, `X-Api-Key` | `SRC/API/` | the shell on the public site; the bridge posts deltas |
 
 Every key in the delta capture is a UUIDv7 minted by the caller; neither PHP tier mints one

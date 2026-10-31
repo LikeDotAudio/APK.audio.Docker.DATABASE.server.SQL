@@ -26,7 +26,7 @@ xdg-open http://127.0.0.1:8080/                              # Storage-Portal
 | `SQL-Proxy` | `sql-cluster-proxy:local` (`Dockerfile.proxy`, context `SRC/proxy`) | ProxySQL; healthy means it has a writer |
 | `SQL-Schema-Init` | node image | `apply-schemas.sh`: every `/opt/apk/schema/*.sql` through the proxy, then proves each object exists |
 | `SQL-Backup` | node image | daily `mariadb-backup` to a host dir, retention, and the tools (`backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh`) |
-| `Storage-PHP` | `storage-php:local` (`Dockerfile.php`) | PHP-FPM 8.3 on `:9000`, `SRC/api/` at `/srv/apk-api` |
+| `Storage-PHP` | `storage-php:local` (`Dockerfile.php`) | PHP-FPM 8.3 on `:9000`, `SRC/db-browser/` (db/, lib/) at `/srv/apk-api` |
 | `Storage-Portal` | `storage-portal:local` (`Dockerfile`) | nginx, `127.0.0.1:8080` |
 
 ## Data flow
@@ -38,7 +38,7 @@ host 127.0.0.1 ────┘                          └─▶ SQL-Node-3 ─
                                                   ▲ ro datadirs
                                         SQL-Backup ┘──▶ ${SQL_CLUSTER_BACKUP_DIR:-/srv/apk-audio/sql-backups}
 
-browser ─▶ Storage-Portal :8080 ─┬─ static: index.html, status.html, Documentation/ (no LOGS/, STORAGE/, .py), manager/ (source types 404)
+browser ─▶ Storage-Portal :8080 ─┬─ / → 302 /APK%3AOS/; status.html (own); Documentation/ (no LOGS/, STORAGE/, .py; source types 404); /manager* → 404 note
                                  ├─ /APK:OS/, /OS/, /APK:Softapps/, /Softapps/, /APK:FrontEnd/, /FrontEnd/, /engine/ ─▶ web-static:80
                                  ├─ /api/instrument(s), /api/device(s), /api/os/, /api/komands ─▶ os-api:8080
                                  ├─ /(APK:)Softapps/TIME/TIME.gantt/*.json (GET, PUT) ─▶ os-api:8080 (os-gantt volume; GET 404 ─▶ web-static)
@@ -58,8 +58,11 @@ browser ─▶ Storage-Portal :8080 ─┬─ static: index.html, status.html, D
 | `SRC/node/` | `galera.cnf`, `galera-start.sh`, `cluster-users.sh` |
 | `SRC/proxy/` | `proxysql-start.sh`, `proxysql.cnf.template` |
 | `SRC/tools/` | `apply-schemas.sh`, `backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh` |
-| `SRC/schema.scanalyzer.mariadb.sql` | Scanalyzer's seven tables (authored here) |
-| `SRC/api/` | `db/tables.php`, `db/query.php`, `lib/connect.php` → `/srv/apk-api` |
+| `SRC/schema.scanalyzer.mariadb.sql` | Scanalyzer's seven tables (held here until SCANALYZER.Like.audio takes it) |
+| `SRC/schema.ledger.mariadb.sql`, `SRC/migrations/` | `schema_migrations` and the numbered forward-only migrations apply-schemas.sh applies once each |
+| `SRC/db-browser/` | `db/tables.php`, `db/query.php`, `lib/connect.php` → `/srv/apk-api`; `tests/` (gate suite) |
+| `SRC/portal/status.html` | Storage-Portal's own status page |
+| `SRC/tests/` | `run-all.sh`, the portal route contract |
 | `SRC/nginx.conf` | the portal site |
 | `SRC/API/` | APK:API (cPanel host tier) and `tests/run.sh` |
 

@@ -2,7 +2,8 @@
 #   docker compose -f 'APK:PODS/Server:Storage:SQL database/Docker/docker-compose.yml' up -d --build
 # WHY IT EXISTS: the shell's Database Browser (/api/db/tables, /api/db/query)
 # is PHP, and Storage-Portal is nginx:alpine over static trees with no PHP of
-# its own. It runs this stack's SRC/api/ and nothing from any other repository.
+# its own. It runs this stack's SRC/db-browser/ (db/ and lib/; its tests/ stay out) and
+# nothing from any other repository.
 # ⚠️ THE BUILD CONTEXT IS THE REPO ROOT (`context: ../..`), so every COPY below
 #    is repo-root-relative. The code could not be bind-mounted: every candidate
 #    source path carries a colon and compose renders even the long form back
@@ -44,7 +45,8 @@ EXPOSE 9000
 
 # This stack own routes — /api/db/tables and /api/db/query, behind the shell
 # Database Browser — plus the lib they share.
-COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/api/", "/srv/apk-api/"]
+COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/db-browser/db/", "/srv/apk-api/db/"]
+COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/db-browser/lib/", "/srv/apk-api/lib/"]
 
 # NO SCHEMAS AND NO APPLIER HERE. This image used to carry both .sql files and
 # apply-schema.php for a Storage-Schema-Init one-shot; the Galera cluster moved
