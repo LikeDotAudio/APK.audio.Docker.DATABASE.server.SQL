@@ -47,11 +47,11 @@ The wiki — principles, architecture, delivery, the APK:API manual — is in [D
 | `/status.html`, `/status.json` | this image's own status page (`SRC/portal/status.html`) and the build stamp its Dockerfile writes |
 | `/manager*` | `404` with a note: DockTor is `http://127.0.0.1:8765/` on the bench (this port has no door; the static copy it used to serve could not reach its own API) |
 | everything else static | autoindexed: the root `README.md` and `Documentation/` (the wiki — kept here by design, see PRINCIPLES), the `APK:*` alias symlinks. `.py`/`.rs`/`.toml`/`.lock`/`.ini`/`.sh` answer 404 (source is not a page, PLAN-3422.01) |
-| `/APK:OS/`, `/OS/`, `/APK:Softapps/`, `/Softapps/`, `/APK:FrontEnd/`, `/FrontEnd/`, `/engine/` | proxied to `web-static:80` (`Portal-WebStatic`, WEB.Frontend-Assets) — the bare OS/Softapps spellings rewritten onto `/APK:…`. Not in this image: `OS/`, `Softapps/` and `FrontEnd/` are empty placeholders so `status.json` and `apps.sh` still list them (PLAN-3421.01, LOOSE-storage-portal-copies). `BareMetal/` is gone: node source, no page |
+| `/APK:OS/`, `/OS/`, `/APK:Softapps/`, `/Softapps/`, `/APK:FrontEnd/`, `/FrontEnd/`, `/engine/` | proxied to `web-static:80` (`Portal-WebStatic`, WEB.Frontend-Assets) — the bare OS/Softapps spellings rewritten onto `/APK:…` and **deprecated: `Sunset` 2027-05-01** (`Deprecation`, `Sunset`, `Link: rel=successor-version` on every answer; nginx's access log lists the callers). `/FrontEnd/` and `/engine/` are web-static's own spellings, passed through. Not in this image: `OS/`, `Softapps/` and `FrontEnd/` are empty placeholders so `status.json` and `apps.sh` still list them (PLAN-3421.01, LOOSE-storage-portal-copies). `BareMetal/` is gone: node source, no page |
 | `/api/instrument(s)`, `/api/device(s)`, `/api/os/`, `/api/komands` | proxied to `os-api:8080` (`Portal-OsApi`, on the shared network) |
 | `/(APK:)Softapps/TIME/TIME.gantt/<name>.json` | GET/HEAD/PUT to `os-api:8080` as `/APK:Softapps/…` — the GANTT's projects live in its `apkaudio_os-gantt` volume; a GET os-api answers 404 (never saved here) falls back to web-static's shipped copy, as the gateway does (LOOSE-time-gantt-file-save-cannot). No credential on this port: the PUT is guarded only by the loopback bind; os-api writes one folder, `*.json`, ≤ 32 MiB |
 | `/api/frames/*` | GET/HEAD only, to the orchestrator through NODE.BareMetal's `frames.sock` (`apkaudio_frames-socket`, as the gateway dials it); every write 403 — save goes through the gateway, which holds the credential |
-| `/plugins/snmp/api/*` | GET/HEAD only, to PLUGIN.SNMP's engine `snmp:8140`, prefix kept — the NETWORK.Switch softapp's MIB tab and Push Log MIB half (LOOSE-storage-portal-snmp-route); `POST api/set` 403 — switch writes go through the gateway. `/plugins/snmp/ui*` 302s to the softapp. Resolved per request: 502 while the SNMP stack is down |
+| `/plugins/snmp/api/*` | GET/HEAD only, to PLUGIN.SNMP's engine `snmp:8140`, prefix kept — the NETWORK.Switch softapp's MIB tab and Push Log MIB half (LOOSE-storage-portal-snmp-route); `POST api/set` 403 — switch writes go through the gateway. `/plugins/snmp/ui*` is a 404: PLUGIN.SNMP advertises the softapp itself as its `ui_path`. Resolved per request: 502 while the SNMP stack is down |
 | `/api/(db_status\|get_peaks\|upload_peak).php` | Scanalyzer's `scan-api:9000` → `/srv/scan-api/` (its own stack; resolved per request, so 502 while it is down) |
 | `/api/db/tables`, `/api/db/query` | `Storage-PHP` → `/srv/apk-api/db/`. `tables?kind=view` lists only the named views — the stable contract a reader like the Data View should use; `kind=table` the base tables; no `kind` both (read-only SQL: first word must be SELECT/SHOW/DESCRIBE/DESC/EXPLAIN/WITH, one statement, no locking reads, run inside `START TRANSACTION READ ONLY` and rolled back) |
 | any other `*.php` | `404` — never executed, never served as text |
@@ -113,15 +113,15 @@ APK.audio checkout.
 | `SRC/tools/` | `apply-schemas.sh`, `backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh`; `tests/apply-schemas.test.sh` |
 | `SRC/schema.ledger.mariadb.sql` | `schema_migrations`, the ledger of applied migrations |
 | `SRC/migrations/` | numbered, forward-only `NNNN-<what>.sql` files, applied once each (`0000-ledger-begins.sql` holds the rules) |
-| `SRC/schema.scanalyzer.mariadb.sql` | The Scanalyzer schema — held here until SCANALYZER.Like.audio takes it (handoff filed) |
 | `SRC/db-browser/` | `db/tables.php`, `db/query.php`, `lib/connect.php` → `/srv/apk-api`; `tests/` (the gate suite, not shipped) |
 | `SRC/portal/status.html` | Storage-Portal's own status page |
 | `SRC/tests/` | `run-all.sh` (every suite), `portal-routes.sh` + `portal_routes.tsv` + `portal_stub.py` (nginx route contract) |
 | `SRC/API/` | APK:API for the cPanel host (see above), with `tests/` |
 | `SRC/nginx.conf` | The portal site |
 
-The delta-capture schema is **not** authored here: both images copy it from
-`PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql`.
+Two schemas are **not** authored here: `Dockerfile.node` copies the delta-capture one from
+`PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql` and the Scanalyzer corpus
+one from `PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Docker/schema.scanalyzer.mariadb.sql`.
 
 ## Testing
 

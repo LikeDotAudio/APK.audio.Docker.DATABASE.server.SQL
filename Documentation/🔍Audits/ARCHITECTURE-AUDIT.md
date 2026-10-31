@@ -22,7 +22,7 @@ It owns the SQL storage tier: MariaDB 11.4 (one node, or a three-node Galera clu
 ## Scorecard
 | Category | Score (0–3) | Finding |
 |---|---|---|
-| Coupling & Cohesion | 2 | Delivered 2026-10-30: Storage-Portal bakes no sibling's files (redirect, own status page, no DockTor copy). Left: the Scanalyzer schema is still held here until SCANALYZER.Like.audio takes it (handoff filed); the wiki COPY is kept by design. |
+| Coupling & Cohesion | 2 | Delivered 2026-10-30: Storage-Portal bakes no sibling's files (redirect, own status page, no DockTor copy). The Scanalyzer schema is now COPYed from its owner; the wiki COPY is kept by design. |
 | Boundary Integrity | 2 | `/api/db/query` still reads any table (a console, behind the loopback bind), but the named views are now listable as the stable contract (`tables?kind=view`); the Data View's switch to it is the OS shell's (handoff). |
 | Duplication Control | 2 | Two PHP tiers keep their own helpers by design (different hosts, config and reply contracts); the case collision is gone (`SRC/db-browser/`). |
 | Testing & Contracts | 3 | `SRC/tests/run-all.sh`: portal route contract, schema applier + ledger, the read-only gate, APK:API — all against real images and engines. No CI by design (run before push). |
@@ -33,7 +33,6 @@ Score key: 3 meets the standard · 2 minor gaps · 1 significant gaps · 0 absen
 1. **Good: one front door and honest security notes.** ProxySQL is the only address (`Docker/docker-compose.yml:125-126`, loopback). `SRC/db-browser/db/query.php` enforces read-only through `START TRANSACTION READ ONLY` plus a first-word whitelist, a single statement and no locking reads, and its header says plainly "THIS IS NOT ACCESS CONTROL". `SRC/API/index.php` states that its `X-Api-Key` is a deterrent.
 2. **Good: no second GUID minter.** `SRC/API/lib/topics.php` and `guid.php` validate the caller's UUIDv7s and never mint one, which keeps the three SQL mirrors as mirrors.
 3. **Good: schema init proves what it applied.** `SRC/tools/apply-schemas.sh` reads the expected objects out of the `.sql` files, not from a typed list, and runs through the proxy. NODE.BareMetal's `check-schema-union.py` reads its `SCHEMA_DIR`.
-4. **Waiting on SCANALYZER.Like.audio (handoff filed): a schema owned for its consumer.** `SRC/schema.scanalyzer.mariadb.sql` (tables `paths`, `audio_files`, `metadata`, `classification`, `spectral_features`, `musicality`, `envelope`) is Scanalyzer's domain model. The handoff asks SCANALYZER.Like.audio to hold it at `Docker/schema.scanalyzer.mariadb.sql`; then `Dockerfile.node` COPYs it from there (as it does the delta-capture one) and this copy is deleted, and DATABASE.Schema's `check.py` follows.
-5. **Kept by design: the wiki is baked into Storage-Portal**, and **the two PHP tiers keep their own helpers** — reasons in [PRINCIPLES.md](../%F0%9F%8F%9BPhilosophy/PRINCIPLES.md#where-the-code-bends-a-rule).
+4. **Kept by design: the wiki is baked into Storage-Portal**, and **the two PHP tiers keep their own helpers** — reasons in [PRINCIPLES.md](../%F0%9F%8F%9BPhilosophy/PRINCIPLES.md#where-the-code-bends-a-rule).
 
-Delivered findings (Storage-Portal's sibling COPYs, raw tables as the Data View's only shape, the `api/`/`API/` collision, untested gate and routes, no migration path) are recorded in [🌍Publishing/DELIVERY.md](../%F0%9F%8C%8DPublishing/DELIVERY.md#delivered-from-the-2026-10-30-audit).
+Delivered findings (Storage-Portal's sibling COPYs, the Scanalyzer schema held for its consumer, raw tables as the Data View's only shape, the `api/`/`API/` collision, untested gate and routes, no migration path) are recorded in [🌍Publishing/DELIVERY.md](../%F0%9F%8C%8DPublishing/DELIVERY.md#delivered-from-the-2026-10-30-audit).

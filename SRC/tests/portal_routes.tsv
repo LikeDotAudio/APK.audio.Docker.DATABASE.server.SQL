@@ -24,7 +24,7 @@ GET	/api/os/tree	200	os-api	/api/os/tree
 GET	/api/instruments	200	os-api	/api/instruments
 GET	/plugins/snmp/api/state	200	snmp	/plugins/snmp/api/state
 POST	/plugins/snmp/api/set	403	-	-
-GET	/plugins/snmp/ui/	302	-	/APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html
+GET	/plugins/snmp/ui/	404	-	-
 POST	/api/frames/save	403	-	-
 GET	/api/db/tables	502	-	-
 GET	/api/nothing	404	-	-

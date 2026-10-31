@@ -12,7 +12,7 @@ its line. Ecosystem rules are cited from the root
 | **Schemas are idempotent, never drop; expected objects are read from the files, not typed.** | `SRC/tools/apply-schemas.sh` header and its `sed`/`mapfile` loop |
 | **A shape change is a numbered, forward-only migration**, applied once and checksummed; an edited applied migration stops schema-init. | `SRC/schema.ledger.mariadb.sql`, `SRC/migrations/0000-ledger-begins.sql`, the migrations loop in `SRC/tools/apply-schemas.sh`; `SRC/tools/tests/apply-schemas.test.sh` |
 | **Views are the published shape; tables are internal.** A reader that must survive refactors lists `?kind=view`. | `SRC/db-browser/db/tables.php` header |
-| **One copy of each schema, baked from its author.** delta-capture comes from NODE.BareMetal; scanalyzer is authored here; the APK:API's copy is staged, never tracked. | `Docker/Dockerfile.node:36-37`, `Docker/Dockerfile.php:51,60`; `.gitignore` (`SRC/API/schema.mariadb.sql`); `SRC/API/tests/run.sh` |
+| **One copy of each schema, baked from its author.** delta-capture comes from NODE.BareMetal; scanalyzer from SCANALYZER.Like.audio; the APK:API's copy is staged, never tracked. | `Docker/Dockerfile.node:36-37`, `Docker/Dockerfile.php:51,60`; `.gitignore` (`SRC/API/schema.mariadb.sql`); `SRC/API/tests/run.sh` |
 | **One served copy of each tree.** OS and Softapps are proxied from web-static, not baked here. | `location /APK:OS/` … `/Softapps/` at `SRC/nginx.conf:77-99` (PLAN-3421.01) |
 | **Upstreams resolved per request**, so the portal starts without its neighbours. | `resolver 127.0.0.11` at `SRC/nginx.conf:69`, `set $scan_api` |
 | **Configuration COPYed at build time** (law 8); the one bind mount is the host backup directory. | `Docker/Dockerfile*`; `SQL_CLUSTER_BACKUP_DIR` at `Docker/docker-compose.yml:191` |
@@ -43,5 +43,5 @@ its line. Ecosystem rules are cited from the root
   `SRC/API/` is deployed alone to the cPanel host (credentials from `config.php`, replies `{error}` under an API key).
   They ship to different hosts with different config sources and reply contracts, so sharing one `lib/` would make
   each deploy carry the other's code; the case collision (`api/` vs `API/`) is fixed by the rename to `db-browser/`.
-- **The Scanalyzer schema is still held here** until SCANALYZER.Like.audio takes it (handoff filed); then
-  `Dockerfile.node` COPYs it from there as it does the delta-capture schema.
+- **Two schemas are baked from their authors** (NODE.BareMetal's delta-capture, SCANALYZER.Like.audio's corpus), so
+  the node image needs the monorepo checkout as build context; this repo authors only the ledger.

@@ -35,7 +35,9 @@ COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/tools/migrate-from-storage.sh",
 # file itself. A third schema joins by one COPY here.
 COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/schema.ledger.mariadb.sql", "/opt/apk/schema/00-schema-ledger.mariadb.sql"]
 COPY ["PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql", "/opt/apk/schema/10-delta-capture.mariadb.sql"]
-COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/schema.scanalyzer.mariadb.sql", "/opt/apk/schema/20-scanalyzer.mariadb.sql"]
+# The Scanalyzer corpus schema is SCANALYZER.Like.audio's (its domain model,
+# beside scan-api, which reads it) — COPYed from there as the delta-capture one is.
+COPY ["PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Docker/schema.scanalyzer.mariadb.sql", "/opt/apk/schema/20-scanalyzer.mariadb.sql"]
 
 # THE MIGRATIONS (audit 2026-10-30): numbered, forward-only, applied once each by
 # apply-schemas.sh after the schemas above and recorded in schema_migrations

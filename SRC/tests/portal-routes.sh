@@ -51,6 +51,11 @@ for line in open('/t/portal_routes.tsv'):
         if got != seen: problems.append(f'seen {got!r} != {seen!r}')
     if r.getheader('Cache-Control') not in ('no-cache', 'no-store'):
         problems.append(f'Cache-Control {r.getheader("Cache-Control")!r}')
+    # The bare-alias prefix locations carry the Sunset; the GANTT project
+    # location (a regex, either spelling) is os-api's and does not.
+    bare = (path.startswith('/OS/') or path.startswith('/Softapps/')) and '/TIME.gantt/' not in path
+    if bare != (r.getheader('Sunset') == 'Sat, 01 May 2027 00:00:00 GMT'):
+        problems.append(f'Sunset {r.getheader("Sunset")!r} on {"a bare alias" if bare else "a canonical path"}')
     fail += bool(problems)
     print(('FAIL ' if problems else 'ok   ') + f'{method:4} {path} -> {r.status} {got_up}' + (f'  [{"; ".join(problems)}]' if problems else ''))
 print(f'{total - fail}/{total} routes as expected')

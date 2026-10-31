@@ -58,7 +58,6 @@ browser ─▶ Storage-Portal :8080 ─┬─ / → 302 /APK%3AOS/; status.html 
 | `SRC/node/` | `galera.cnf`, `galera-start.sh`, `cluster-users.sh` |
 | `SRC/proxy/` | `proxysql-start.sh`, `proxysql.cnf.template` |
 | `SRC/tools/` | `apply-schemas.sh`, `backup.sh`, `restore-verify.sh`, `cluster-status.sh`, `migrate-from-storage.sh` |
-| `SRC/schema.scanalyzer.mariadb.sql` | Scanalyzer's seven tables (held here until SCANALYZER.Like.audio takes it) |
 | `SRC/schema.ledger.mariadb.sql`, `SRC/migrations/` | `schema_migrations` and the numbered forward-only migrations apply-schemas.sh applies once each |
 | `SRC/db-browser/` | `db/tables.php`, `db/query.php`, `lib/connect.php` → `/srv/apk-api`; `tests/` (gate suite) |
 | `SRC/portal/status.html` | Storage-Portal's own status page |
@@ -71,4 +70,4 @@ browser ─▶ Storage-Portal :8080 ─┬─ / → 302 /APK%3AOS/; status.html 
 | File | Author | Applied by |
 |---|---|---|
 | `delta-capture.mariadb.sql` | `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/` | `SQL-Schema-Init` (as `10-…`), APK:API installer (staged copy) |
-| `schema.scanalyzer.mariadb.sql` | this repo, `SRC/` | `SQL-Schema-Init` (as `20-…`); by hand: `docker exec -i SQL-Node-1 mariadb -uapkaudio -pDEV.DB apkaudio < PODS/POD.database/DATABASE.server.SQL/SRC/schema.scanalyzer.mariadb.sql` |
+| `schema.scanalyzer.mariadb.sql` | SCANALYZER.Like.audio, `Docker/` | `SQL-Schema-Init` (as `20-…`); by hand: `docker exec -i SQL-Node-1 mariadb -uapkaudio -pDEV.DB apkaudio < PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Docker/schema.scanalyzer.mariadb.sql` |
