@@ -252,15 +252,26 @@ services:
     # Format "<open|copy> <uri> <label>"; compose resolves ${VAR:-default}, so
     # the port is the one this file publishes.
     labels:
-      audio.apk.purpose: "The storage portal: the wiki, the Database Browser API and read-only proxies to web-static, os-api and the switch engine"
+      audio.apk.purpose: "The storage portal: the wiki, the Database Browser API, the /api/files/ store, and read-only proxies to web-static, os-api and the switch engine"
       audio.apk.endpoint.1: "open http://localhost:${PORT:-8080} Web Portal"
       audio.apk.endpoint.2: "open http://localhost:${PORT:-8080}/status.html Portal status page"
     ports:
       - "${STORAGE_PORTAL_BIND:-127.0.0.1}:${PORT:-8080}:80"
     environment:
-      APKAUDIO_LOG_DIR: /logs/Storage-Portal
+      - APKAUDIO_LOG_DIR=/logs/Storage-Portal
+      # THE FILE STORE'S WRITE CREDENTIAL IS THE GATEWAY'S (WEB.Traffic-Router):
+      # the same user and bcrypt hash, so one bench credential opens every write.
+      # Unset, the hash is a lock and only the in-network worker can PUT
+      # (SRC/portal/file-store/40-apk-file-store.sh). Pass-through only.
+      - APK_GATEWAY_USER
+      - APK_GATEWAY_PASSWORD_HASH
     volumes:
       - apk-audio-logs:/logs
+      # THE FILE STORE (/api/files/, SRC/nginx.conf): what SampleConversion's
+      # page and worker exchange. Pinned by name; never pruned by this stack.
+      - type: volume
+        source: storage-files
+        target: /srv/apk-files
       # NODE.BareMetal's frames-relay sockets: nginx.conf's /api/frames/ location
       # dials frames.sock, as the gateway does (reads only on this port).
       - type: volume
@@ -269,7 +280,9 @@ services:
         read_only: true
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
+      # status.json, not `/`: `/` is a redirect into the OS on web-static, so a
+      # probe of it would mark the portal unhealthy whenever web-static is down.
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/status.json"]
       interval: 60s   # PLAN-3385.01: was 30s; a probe is a docker exec, most of an idle container's CPU
       start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
       timeout: 10s
@@ -293,3 +306,6 @@ volumes:
   # external, so the portal still comes up on a host where the node never ran
   frames-socket:
     name: apkaudio_frames-socket
+  # Storage-Portal's file store (/api/files/). Holds only what clients PUT.
+  storage-files:
+    name: apk-audio_storage-files

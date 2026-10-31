@@ -56,6 +56,21 @@ RUN ln -s /usr/share/nginx/html/Documentation /usr/share/nginx/html/APK:Document
 # and the manager's apps.sh) still name both trees, and probe them through the
 # proxy, which is where they really are.
 
+# THE FILE STORE (/api/files/, owner's decision 2026-10-30: SampleConversion's
+# audio moves by URL through here). Its data is the named volume mounted at
+# /srv/apk-files (compose); the folder is created HERE, owned by nginx, so a
+# fresh volume is seeded with that ownership and the worker process can write.
+# `.tmp` is the upload staging dir on the same filesystem (an atomic rename);
+# no stored path may start with a dot, so it is never served.
+# The start script writes who may PUT without a credential (the in-network
+# subnets) and the gateway's credential; the two files shipped here are the
+# LOCKED defaults (nobody may write) in case it does not run.
+RUN mkdir -p /srv/apk-files/.tmp /etc/nginx/apk \
+ && chown -R nginx:nginx /srv/apk-files \
+ && printf 'geo $file_store_writer {\n    default 0;\n}\n' > /etc/nginx/conf.d/00-apk-file-store-writers.conf \
+ && echo 'apk:!' > /etc/nginx/apk/gateway.htpasswd
+COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/portal/file-store/40-apk-file-store.sh", "/docker-entrypoint.d/40-apk-file-store.sh"]
+
 # The site config, replacing the stock one. It carries `Cache-Control: no-cache`
 COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]
 

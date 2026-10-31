@@ -2,28 +2,48 @@
 # DATABASE.server.SQL — Storage-Portal's nginx route contract. ONE local command:
 #     PODS/POD.database/DATABASE.server.SQL/SRC/tests/portal-routes.sh
 # Builds Docker/Dockerfile (repo-root context, as compose does), starts it on a
-# THROWAWAY internal network beside portal_stub.py (aliased as every upstream),
-# and sends every row of portal_routes.tsv through it. Publishes no port and
-# touches nothing of the bench's; all it starts is apk-portal-test-<pid>-* and is
-# removed on exit. Exit 0 = every route as expected.
+# THROWAWAY network beside portal_stub.py (aliased as every upstream), sends
+# every row of portal_routes.tsv through it, then checks the /api/files/ store
+# from three places (file_store_check.py): in-network (may write), a second
+# network posing as the macvlan LAN (APK_LAN_PORTAL_IP — must not), and the
+# host through a published RANDOM LOOPBACK port (arrives from the bridge
+# gateway — must not, without the gateway credential). Touches nothing of the
+# bench's; all it starts is apk-portal-test-<pid>-* and is removed on exit.
+# Exit 0 = every route and every file-store rule as expected.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../../../.." && pwd)"
 PY="${APK_ROUTE_TEST_PYTHON:-python:3.12-slim}"
 IMAGE=storage-portal:route-test
 ID="apk-portal-test-$$"
-cleanup() { docker rm -f "$ID-portal" "$ID-stub" >/dev/null 2>&1 || true; docker network rm "$ID" >/dev/null 2>&1 || true; }
+cleanup() {
+    docker rm -f "$ID-portal" "$ID-stub" >/dev/null 2>&1 || true
+    docker network rm "$ID" "$ID-lan" >/dev/null 2>&1 || true
+    docker volume rm "$ID-files" >/dev/null 2>&1 || true
+}
 trap cleanup EXIT
 
 echo "== build $IMAGE"
 docker build -q -f "$ROOT/PODS/POD.database/DATABASE.server.SQL/Docker/Dockerfile" -t "$IMAGE" "$ROOT" >/dev/null
-docker network create --internal "$ID" >/dev/null
+# A test-only credential, minted the way the gateway's is (bcrypt, by Caddy).
+CADDY="${APK_ROUTE_TEST_CADDY:-caddy:2-alpine}"
+HASH="$(docker run --rm "$CADDY" caddy hash-password --plaintext route-test)"
+# Not --internal: the host check needs a published (loopback, random) port.
+docker network create "$ID" >/dev/null
+docker network create --subnet 10.231.77.0/24 "$ID-lan" >/dev/null
+docker volume create "$ID-files" >/dev/null
 docker run -d --name "$ID-stub" --network "$ID" \
     --network-alias web-static --network-alias os-api --network-alias snmp \
     --network-alias php --network-alias scan-api \
     --mount "type=bind,source=$HERE,target=/t,readonly" "$PY" python -I /t/portal_stub.py >/dev/null
 for _ in $(seq 50); do docker logs "$ID-stub" 2>&1 | grep -q 'stub: ready' && break; sleep 0.2; done
-docker run -d --name "$ID-portal" --network "$ID" --network-alias portal "$IMAGE" >/dev/null
+# Created, wired to both networks, THEN started: the file store's start script
+# reads the NICs, and must see the "LAN" one to deny it.
+docker create --name "$ID-portal" --network "$ID" --network-alias portal \
+    -p 127.0.0.1::80 -e APK_LAN_PORTAL_IP=10.231.77.10 -e APK_GATEWAY_PASSWORD_HASH="$HASH" \
+    --mount "type=volume,source=$ID-files,target=/srv/apk-files" "$IMAGE" >/dev/null
+docker network connect --ip 10.231.77.10 "$ID-lan" "$ID-portal"
+docker start "$ID-portal" >/dev/null
 
 echo "== routes ($HERE/portal_routes.tsv)"
 docker run --rm -i --network "$ID" --mount "type=bind,source=$HERE,target=/t,readonly" "$PY" python -I - <<'PY'
@@ -61,4 +81,16 @@ for line in open('/t/portal_routes.tsv'):
 print(f'{total - fail}/{total} routes as expected')
 sys.exit(1 if fail else 0)
 PY
+echo "== file store (/api/files/)"
+HOST_PORT="$(docker port "$ID-portal" 80/tcp | head -1 | sed 's/.*://')"
+docker run --rm --network "$ID" --mount "type=bind,source=$HERE,target=/t,readonly" "$PY" \
+    python -I /t/file_store_check.py in-network http://portal
+docker run --rm --network "$ID-lan" --mount "type=bind,source=$HERE,target=/t,readonly" "$PY" \
+    python -I /t/file_store_check.py lan http://10.231.77.10
+python3 -I "$HERE/file_store_check.py" host "http://127.0.0.1:$HOST_PORT"
+start_log="$(docker logs "$ID-portal" 2>&1)"   # captured: `| grep -q` would SIGPIPE under pipefail
+grep -q '40-apk-file-store.sh: in-network writers: [1-9]' <<<"$start_log" \
+    || { echo "FAIL the start script did not write an allow list"; exit 1; }
+grep -q 'gateway credential: set' <<<"$start_log" \
+    || { echo "FAIL the start script did not take the gateway credential"; exit 1; }
 echo PASS

@@ -66,6 +66,10 @@ services:
       default:
       lan:
         ipv4_address: ${APK_LAN_PORTAL_IP:-44.44.44.242}
+    # The file store's start script must know which NIC is the LAN, so that
+    # subnet is never treated as in-network (SRC/portal/file-store/).
+    environment:
+      - APK_LAN_PORTAL_IP=${APK_LAN_PORTAL_IP:-44.44.44.242}
     # On the macvlan address the portal answers on 80 itself, with no mapping in
     # front of it. The loopback mapping is kept so ${PORT:-8080} still opens on
     # this box and endpoints.sh still has a port to read.

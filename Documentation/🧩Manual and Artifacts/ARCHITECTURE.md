@@ -61,6 +61,7 @@ browser ─▶ Storage-Portal :8080 ─┬─ / → 302 /APK%3AOS/; status.html 
 | `SRC/schema.ledger.mariadb.sql`, `SRC/migrations/` | `schema_migrations` and the numbered forward-only migrations apply-schemas.sh applies once each |
 | `SRC/db-browser/` | `db/tables.php`, `db/query.php`, `lib/connect.php` → `/srv/apk-api`; `tests/` (gate suite) |
 | `SRC/portal/status.html` | Storage-Portal's own status page |
+| `SRC/portal/file-store/40-apk-file-store.sh` | start script for `/api/files/`: writes the in-network geo (`conf.d/00-apk-file-store-writers.conf`) and the gateway credential's htpasswd |
 | `SRC/tests/` | `run-all.sh`, the portal route contract |
 | `SRC/nginx.conf` | the portal site |
 | `SRC/API/` | APK:API (cPanel host tier) and `tests/run.sh` |
