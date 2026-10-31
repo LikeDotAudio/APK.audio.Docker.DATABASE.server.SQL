@@ -72,3 +72,21 @@ browser ─▶ Storage-Portal :8080 ─┬─ / → 302 /APK%3AOS/; status.html 
 |---|---|---|
 | `delta-capture.mariadb.sql` | `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/` | `SQL-Schema-Init` (as `10-…`), APK:API installer (staged copy) |
 | `schema.scanalyzer.mariadb.sql` | SCANALYZER.Like.audio, `Docker/` | `SQL-Schema-Init` (as `20-…`); by hand: `docker exec -i SQL-Node-1 mariadb -uapkaudio -pDEV.DB apkaudio < PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Docker/schema.scanalyzer.mariadb.sql` |
+
+## The file store (`/api/files/`)
+
+`SRC/nginx.conf` serves `GET`/`HEAD` and stores `PUT` bodies under `/api/files/sample_conversion/<path>` in the
+volume `apk-audio_storage-files` (≤ 128 MiB, 409 on an existing name, safe segments, prefix allow-list). Two start
+scripts in `/docker-entrypoint.d/` (from `SRC/portal/file-store/`) set it up before nginx:
+
+- `40-apk-file-store.sh` writes `conf.d/00-apk-file-store-writers.conf`, a `geo $file_store_writer` that is 1 for
+  this container's bridge subnets minus each bridge gateway and minus the macvlan NIC (`APK_LAN_PORTAL_IP`), and the
+  htpasswd of the gateway's credential (`APK_GATEWAY_USER` / `APK_GATEWAY_PASSWORD_HASH`; unset = locked). The
+  `$file_store_auth` map asks for that credential exactly when a PUT is not in-network.
+- `50-apk-file-retention.sh` starts a background loop that deletes `sample_conversion/` files older than
+  `APK_FILES_RETENTION_HOURS` (default 24, decimals allowed, `0` = keep forever) every `APK_FILES_SWEEP_SECONDS`
+  (600), then the job folders left empty. Nothing else in the volume is touched.
+
+**Kept by design: in-network PUTs need no credential.** `apk-audio_default` is the stack's private bridge, the same
+trust boundary the worker shares with the broker, os-api and the database; the published port and the LAN never
+count as in-network. Tightening it later is a per-worker token — see PRINCIPLES.md, "Where the code bends a rule".

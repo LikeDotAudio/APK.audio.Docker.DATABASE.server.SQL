@@ -265,6 +265,11 @@ services:
       # (SRC/portal/file-store/40-apk-file-store.sh). Pass-through only.
       - APK_GATEWAY_USER
       - APK_GATEWAY_PASSWORD_HASH
+      # RETENTION of /api/files/sample_conversion/: files older than this many
+      # hours are deleted (default 24 when unset; 0 = keep forever), checked
+      # every APK_FILES_SWEEP_SECONDS (600). SRC/portal/file-store/50-….sh.
+      - APK_FILES_RETENTION_HOURS
+      - APK_FILES_SWEEP_SECONDS
     volumes:
       - apk-audio-logs:/logs
       # THE FILE STORE (/api/files/, SRC/nginx.conf): what SampleConversion's

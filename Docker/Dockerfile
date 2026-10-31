@@ -70,6 +70,9 @@ RUN mkdir -p /srv/apk-files/.tmp /etc/nginx/apk \
  && printf 'geo $file_store_writer {\n    default 0;\n}\n' > /etc/nginx/conf.d/00-apk-file-store-writers.conf \
  && echo 'apk:!' > /etc/nginx/apk/gateway.htpasswd
 COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/portal/file-store/40-apk-file-store.sh", "/docker-entrypoint.d/40-apk-file-store.sh"]
+# …and its RETENTION: a background loop that deletes sample_conversion/ files
+# older than APK_FILES_RETENTION_HOURS (default 24, 0 = keep forever).
+COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/portal/file-store/50-apk-file-retention.sh", "/docker-entrypoint.d/50-apk-file-retention.sh"]
 
 # The site config, replacing the stock one. It carries `Cache-Control: no-cache`
 COPY ["PODS/POD.database/DATABASE.server.SQL/SRC/nginx.conf", "/etc/nginx/conf.d/default.conf"]

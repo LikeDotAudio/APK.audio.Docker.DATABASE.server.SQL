@@ -41,6 +41,7 @@ for _ in $(seq 50); do docker logs "$ID-stub" 2>&1 | grep -q 'stub: ready' && br
 # reads the NICs, and must see the "LAN" one to deny it.
 docker create --name "$ID-portal" --network "$ID" --network-alias portal \
     -p 127.0.0.1::80 -e APK_LAN_PORTAL_IP=10.231.77.10 -e APK_GATEWAY_PASSWORD_HASH="$HASH" \
+    -e APK_FILES_RETENTION_HOURS=1 -e APK_FILES_SWEEP_SECONDS=2 \
     --mount "type=volume,source=$ID-files,target=/srv/apk-files" "$IMAGE" >/dev/null
 docker network connect --ip 10.231.77.10 "$ID-lan" "$ID-portal"
 docker start "$ID-portal" >/dev/null
@@ -88,9 +89,30 @@ docker run --rm --network "$ID" --mount "type=bind,source=$HERE,target=/t,readon
 docker run --rm --network "$ID-lan" --mount "type=bind,source=$HERE,target=/t,readonly" "$PY" \
     python -I /t/file_store_check.py lan http://10.231.77.10
 python3 -I "$HERE/file_store_check.py" host "http://127.0.0.1:$HOST_PORT"
+echo "== retention (APK_FILES_RETENTION_HOURS=1, swept every 2 s)"
+# Back-date one stored job's file by 2 h (older than the retention) and plant a
+# back-dated file OUTSIDE the retained prefix; keep the other jobs fresh.
+docker exec "$ID-portal" sh -c '
+    touch -d "$(date -u -d @$(( $(date +%s) - 7200 )) "+%Y-%m-%d %H:%M:%S")" /srv/apk-files/sample_conversion/job-lan/kick.aif
+    mkdir -p /srv/apk-files/not_retained && echo keep > /srv/apk-files/not_retained/old.txt
+    touch -d "$(date -u -d @$(( $(date +%s) - 7200 )) "+%Y-%m-%d %H:%M:%S")" /srv/apk-files/not_retained/old.txt'
+sleep 5
+ret_fail=0
+expect() { # name expected actual
+    if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (want $2 got $3)"; ret_fail=1; fi; }
+code() { docker run --rm --network "$ID" "$PY" python -c "import http.client,sys;c=http.client.HTTPConnection('portal',80);c.request('GET',sys.argv[1]);print(c.getresponse().status)" "$1"; }
+expect "a file older than the retention is deleted"       404 "$(code /api/files/sample_conversion/job-lan/kick.aif)"
+expect "…and the job folder it leaves empty goes too"     no  "$(docker exec "$ID-portal" sh -c '[ -d /srv/apk-files/sample_conversion/job-lan ] && echo yes || echo no')"
+expect "a fresh file is kept"                             200 "$(code /api/files/sample_conversion/job-in-network/kick.aif)"
+expect "nothing outside the retained prefix is touched"   yes "$(docker exec "$ID-portal" sh -c '[ -f /srv/apk-files/not_retained/old.txt ] && echo yes || echo no')"
+expect "the staging dir survives"                         yes "$(docker exec "$ID-portal" sh -c '[ -d /srv/apk-files/.tmp ] && echo yes || echo no')"
+[ "$ret_fail" = 0 ] || exit 1
+
 start_log="$(docker logs "$ID-portal" 2>&1)"   # captured: `| grep -q` would SIGPIPE under pipefail
 grep -q '40-apk-file-store.sh: in-network writers: [1-9]' <<<"$start_log" \
     || { echo "FAIL the start script did not write an allow list"; exit 1; }
 grep -q 'gateway credential: set' <<<"$start_log" \
     || { echo "FAIL the start script did not take the gateway credential"; exit 1; }
+grep -q '50-apk-file-retention.sh: deleting files under sample_conversion older than 1 h (60 min)' <<<"$start_log" \
+    || { echo "FAIL the retention loop did not start"; exit 1; }
 echo PASS

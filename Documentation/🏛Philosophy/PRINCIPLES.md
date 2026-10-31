@@ -29,6 +29,14 @@ its line. Ecosystem rules are cited from the root
 
 ## Where the code bends a rule
 
+- **Kept by design: an in-network PUT to `/api/files/` needs no credential.** `apk-audio_default` is the stack's
+  private compose bridge: nothing reaches it from the LAN except through a published port (which arrives from the
+  bridge gateway and is refused) or the macvlan NIC (excluded by name). Every container on it is one of the bench's
+  own services — the same trust boundary the worker already lives in with the broker, os-api and the database, none
+  of which ask each other for credentials either. So "in-network" means *any* container on that bridge, not only
+  `Worker-SAMPLE_CONVERSION`. **To tighten it later:** give each writer its own token (an `X-APK-Worker-Token` header
+  checked by a `map` beside `$file_store_auth` in `SRC/nginx.conf`, minted per worker into its compose env) and
+  drop the in-network branch of the map; the gateway credential path stays as it is.
 - **The query endpoint still connects as a user that can write.** The read-only transaction is what keeps it
   read-only, not a SELECT-only grant; a separate read-only user would need its own credential in compose. Reads are
   still unguarded — anyone who reaches the portal reads every table — so the loopback bind stays load-bearing.
