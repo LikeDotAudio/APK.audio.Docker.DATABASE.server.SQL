@@ -116,6 +116,14 @@ services:
     image: sql-cluster-proxy:local
     container_name: SQL-Proxy
     restart: unless-stopped
+    # SELF-DESCRIBED ENDPOINTS (2026-10-30 audit, DockTor #4): DockTor's
+    # K8/endpoints.sh prints these rows (docker inspect) and prints none of its
+    # own for a container that carries them, so the hand-kept rows can go.
+    # Format "<open|copy> <uri> <label>"; compose resolves ${VAR:-default}, so
+    # the port is the one this file publishes.
+    labels:
+      audio.apk.purpose: "ProxySQL: the one address of the SQL tier (single MariaDB or the Galera cluster) for every client"
+      audio.apk.endpoint.1: "copy mysql://${MARIADB_USER:-apkaudio}:${MARIADB_PASSWORD:-DEV.DB}@localhost:${SQL_CLUSTER_PORT:-3306}/${MARIADB_DATABASE:-apkaudio} SQL database (ProxySQL → MariaDB)"
     ulimits:
       nofile: { soft: 65536, hard: 65536 }
     environment:
@@ -238,6 +246,15 @@ services:
       dockerfile: "PODS/POD.database/DATABASE.server.SQL/Docker/Dockerfile"
     image: storage-portal:local
     container_name: Storage-Portal
+    # SELF-DESCRIBED ENDPOINTS (2026-10-30 audit, DockTor #4): DockTor's
+    # K8/endpoints.sh prints these rows (docker inspect) and prints none of its
+    # own for a container that carries them, so the hand-kept rows can go.
+    # Format "<open|copy> <uri> <label>"; compose resolves ${VAR:-default}, so
+    # the port is the one this file publishes.
+    labels:
+      audio.apk.purpose: "The storage portal: the wiki, the Database Browser API and read-only proxies to web-static, os-api and the switch engine"
+      audio.apk.endpoint.1: "open http://localhost:${PORT:-8080} Web Portal"
+      audio.apk.endpoint.2: "open http://localhost:${PORT:-8080}/status.html Portal status page"
     ports:
       - "${STORAGE_PORTAL_BIND:-127.0.0.1}:${PORT:-8080}:80"
     environment:
