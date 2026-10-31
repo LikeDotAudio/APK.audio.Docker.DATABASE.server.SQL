@@ -67,7 +67,7 @@ opt-in overlay `Docker/docker-compose.live.yml`, which binds `${APKAUDIO_REPO}/D
 ### `SRC/API/` — the apk.audio host tier (not run by this stack)
 
 `SRC/API/` (upper case) is **APK:API**, the PHP front controller deployed by FTPS to `https://apk.audio/APK:API/`
-by `PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py`. Routes: `/health`, `/install`, `/bus/now`,
+by `.apk.scripts/deploy.py (root)`. Routes: `/health`, `/install`, `/bus/now`,
 `/bus/topics`, `/bus/deltas`, `/bus/sessions`, `/bus/types`. No container here runs it; `SRC/db-browser/` is the
 unrelated in-container tier above (renamed from `SRC/api/`, which collided with `API/` on a case-insensitive filesystem). See `Documentation/🧩Manual and Artifacts/APK-API.md`.
 
