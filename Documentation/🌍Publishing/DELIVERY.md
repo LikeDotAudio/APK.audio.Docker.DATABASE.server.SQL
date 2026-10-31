@@ -17,7 +17,7 @@ Two deliveries: the **containers** on the bench, and **APK:API** on the public h
 |---|---|
 | **Built by** | nothing — PHP 7.4 source in `SRC/API/`. |
 | **Tested by** | `./PODS/POD.database/DATABASE.server.SQL/SRC/API/tests/run.sh`: MariaDB 10.6 + php:7.4-cli in Docker, 26 unit + 21 HTTP assertions (all passing 2026-10-30). Skips without Docker; fails if the schema source is missing. |
-| **Shipped by** | `PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py` over FTPS: stages `schema.mariadb.sql` from NODE.BareMetal (hard-fails if missing), uploads `SRC/API` → `APK:API/`, skips `config.php` and `tests/`. |
+| **Shipped by** | `.apk.scripts/deploy.py (root)` over FTPS: stages `schema.mariadb.sql` from NODE.BareMetal (hard-fails if missing), uploads `SRC/API` → `APK:API/`, skips `config.php` and `tests/`. |
 | **Lands at** | `https://apk.audio/APK:API/` — check with `curl https://apk.audio/APK:API/health`. |
 
 **Source**: https://github.com/LikeDotAudio/APK.audio.Docker.DATABASE.server.SQL.git (a submodule of APK.audio at `PODS/POD.database/`), pushed by

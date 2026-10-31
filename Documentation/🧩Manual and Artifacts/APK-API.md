@@ -237,7 +237,7 @@ the plots would draw.
 
 `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE:schema:SQL/schema/delta-capture.mariadb.sql`
 is the single source — one of three mirrors that change together. `deploy.py`
-(`PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py`) copies it in as
+(`.apk.scripts/deploy.py (root)`) copies it in as
 `schema.mariadb.sql` at upload time and hard-fails if it is missing.
 
 `SRC/API/schema.mariadb.sql` is **gitignored**: `deploy.py` and `tests/run.sh`
@@ -248,7 +248,7 @@ both write it there from the source, so a stale second copy cannot live in git
 
 ## Deploying
 
-`PODS/POD.THIN/WEB.Frontend-Assets/.apk.scripts/deploy.py` uploads `PODS/POD.database/DATABASE.server.SQL/SRC/API` → `APK:API/` beside the shell and
+`.apk.scripts/deploy.py (root)` uploads `PODS/POD.database/DATABASE.server.SQL/SRC/API` → `APK:API/` beside the shell and
 the engine. It stages the schema first and **hard-fails** if the mirror is
 missing, rather than shipping an API whose installer points at nothing.
 
