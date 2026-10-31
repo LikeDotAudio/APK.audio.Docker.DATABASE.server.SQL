@@ -41,7 +41,7 @@ host 127.0.0.1 ────┘                          └─▶ SQL-Node-3 ─
 browser ─▶ Storage-Portal :8080 ─┬─ / → 302 /APK%3AOS/; status.html (own); Documentation/ (no LOGS/, STORAGE/, .py; source types 404); /manager* → 404 note
                                  ├─ /APK:OS/, /OS/, /APK:Softapps/, /Softapps/, /APK:FrontEnd/, /FrontEnd/, /engine/ ─▶ web-static:80
                                  ├─ /api/instrument(s), /api/device(s), /api/os/, /api/komands ─▶ os-api:8080
-                                 ├─ /(APK:)Softapps/TIME/TIME.gantt/*.json (GET, PUT) ─▶ os-api:8080 (os-gantt volume; GET 404 ─▶ web-static)
+                                 ├─ /(APK:)Softapps/TIME/TIME.gantt/*.json (GET only; writes 403) ─▶ os-api:8080 (os-gantt volume; GET 404 ─▶ web-static)
                                  ├─ /api/frames/* (GET only; writes 403) ─▶ unix:frames.sock ─▶ orchestrator
                                  ├─ /plugins/snmp/api/* (GET only; writes 403) ─▶ snmp:8140 (PLUGIN.SNMP)
                                  ├─ /api/(db_status|get_peaks|upload_peak).php ─▶ scan-api:9000 (FastCGI)
