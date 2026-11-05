@@ -6,6 +6,7 @@ GET	/status.html	200	-	-
 GET	/status.json	200	-	-
 GET	/manager/	404	-	-
 GET	/manager/api/stacks	404	-	-
+GET	/mqtt	200	Broker-Mosquitto	/
 GET	/README.md	200	-	-
 GET	/Documentation/	200	-	-
 GET	/APK:Documentation/	200	-	-

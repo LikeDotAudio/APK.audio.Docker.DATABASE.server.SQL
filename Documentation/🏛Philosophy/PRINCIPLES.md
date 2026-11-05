@@ -24,10 +24,16 @@ its line. Ecosystem rules are cited from the root
 | **Loopback by default.** The portal that serves `/api/db/query` binds `127.0.0.1` unless widened on purpose. | `${STORAGE_PORTAL_BIND:-127.0.0.1}` in `Docker/docker-compose.yml` (LOOSE-database-server-sql-compose) |
 | **No door, no writes.** Auth is the gateway's; this port has none, so the orchestrator's `/api/frames/*`, the switch engine's `/plugins/snmp/api/*` and the GANTT's project files are proxied for reads only and every write is refused. | `location /api/frames/`, `location /plugins/snmp/api/` and the `TIME.gantt/[^/]+\.json` location with `limit_except GET` in `SRC/nginx.conf` (LOOSE-database-server-sql-storageportal-8080-nginx, LOOSE-storage-portal-snmp-route, LOOSE-storage-portal-gantt-put) |
 | **The file store's door is the gateway's rule.** Reads open; a PUT needs the gateway credential unless it comes from an in-network container; the published port and the macvlan LAN never count as in-network; never an overwrite. | `location ~ ^/api/files/` and the `$file_store_auth` map in `SRC/nginx.conf`; `SRC/portal/file-store/40-apk-file-store.sh`; tested by `SRC/tests/file_store_check.py` from three vantage points |
+| **The bus rides the page's own origin.** A page on `:8080` reaches the broker at same-origin `/mqtt`, never a port guess, so one forwarded port carries both page and bus. | `location = /mqtt` in `SRC/nginx.conf`; row `GET /mqtt` in `SRC/tests/portal_routes.tsv` |
 | **Caches must ask first.** | `add_header Cache-Control "no-cache" always` at `SRC/nginx.conf:28` |
 | **Say what the gate is.** Both PHP tiers state they are not access control. | headers of `SRC/db-browser/db/query.php`, `SRC/API/index.php` |
 
 ## Where the code bends a rule
+
+- **`/mqtt` is a door that writes.** "No door, no writes" holds for HTTP, but `/mqtt` passes a WebSocket to an
+  anonymous broker, so whoever reaches this port may publish. Today that adds nothing: the port is loopback-only,
+  exactly like `Broker-Mosquitto`'s own `127.0.0.1:9001`. It stops being harmless the day `STORAGE_PORTAL_BIND` is
+  widened — widen it only together with broker auth, or drop the `/mqtt` location for that deployment.
 
 - **Kept by design: an in-network PUT to `/api/files/` needs no credential.** `apk-audio_default` is the stack's
   private compose bridge: nothing reaches it from the LAN except through a published port (which arrives from the

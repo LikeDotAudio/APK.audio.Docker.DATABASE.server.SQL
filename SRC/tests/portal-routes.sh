@@ -34,7 +34,7 @@ docker network create --subnet 10.231.77.0/24 "$ID-lan" >/dev/null
 docker volume create "$ID-files" >/dev/null
 docker run -d --name "$ID-stub" --network "$ID" \
     --network-alias web-static --network-alias os-api --network-alias snmp \
-    --network-alias php --network-alias scan-api \
+    --network-alias php --network-alias scan-api --network-alias Broker-Mosquitto \
     --mount "type=bind,source=$HERE,target=/t,readonly" "$PY" python -I /t/portal_stub.py >/dev/null
 for _ in $(seq 50); do docker logs "$ID-stub" 2>&1 | grep -q 'stub: ready' && break; sleep 0.2; done
 # Created, wired to both networks, THEN started: the file store's start script

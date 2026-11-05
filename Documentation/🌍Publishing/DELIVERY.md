@@ -31,6 +31,15 @@ the root's `.apk.scripts/deploy_all.py`.
 - Cluster mode is opt-in by environment; nothing switches it.
 - Restoring a backup (`restore-verify.sh` only verifies) and widening `STORAGE_PORTAL_BIND` are manual decisions.
 
+## Delivered 2026-11-04: the bus on the portal's origin
+
+- `location = /mqtt` in `SRC/nginx.conf` proxies the WebSocket upgrade to `Broker-Mosquitto:9001`. Before it, a
+  softapp opened on `http://localhost:8080/` had no bus whenever the browser reached the bench through a single
+  forwarded port: `:9001` was not forwarded and `:8080/mqtt` returned 404, so devices could neither be commanded
+  nor read. Verified with an MQTT publish/subscribe round trip through `ws://localhost:8080/mqtt`.
+- Pinned by the route contract (`GET /mqtt` → `Broker-Mosquitto`, `SRC/tests/portal_routes.tsv`; the stub answers
+  as the broker on 9001). An nginx change here is a rebuild of `Storage-Portal` only.
+
 ## Delivered 2026-10-31: portable file names (no `:` `|` or case twins)
 
 - The monorepo now checks out on Windows and macOS: no tracked name holds `<>:"|?*`, a trailing dot or space, a device name or a case-only twin. Colon folders became dot folders (the POD.x convention).
