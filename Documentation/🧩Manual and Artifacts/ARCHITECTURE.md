@@ -88,6 +88,12 @@ scripts in `/docker-entrypoint.d/` (from `SRC/portal/file-store/`) set it up bef
   `APK_FILES_RETENTION_HOURS` (default 24, decimals allowed, `0` = keep forever) every `APK_FILES_SWEEP_SECONDS`
   (600), then the job folders left empty. Nothing else in the volume is touched.
 
+**The model archive** (`/api/files/ifc/`, `/api/files/bcf/`) shares the volume, the door and the no-overwrite rule
+but is a different kind of thing: an archive, not a hand-off. `ifc/<project>/<version>.ifc` and
+`bcf/<project>/<version>.bcfzip` are immutable versions (409 on an existing name; served `immutable`), the
+Content-Type of a PUT is checked per kind (`$model_type_refused`, 415), the folders list as autoindex JSON, and
+the retention loop never looks at them (its `prefixes` are the hand-off ones only).
+
 **Kept by design: in-network PUTs need no credential.** `apk-audio_default` is the stack's private bridge, the same
 trust boundary the worker shares with the broker, os-api and the database; the published port and the LAN never
 count as in-network. Tightening it later is a per-worker token — see PRINCIPLES.md, "Where the code bends a rule".

@@ -13,6 +13,9 @@
 # files are a hand-off between the convert page and the worker, not an archive:
 # a day is ample for the page to fetch its result. Nothing outside those
 # prefixes, and never the volume root or its `.tmp` staging dir, is touched.
+# NEVER ifc/ OR bcf/: those are the model archive (immutable versions of each
+# project's IFC model and its BCF issues), kept until someone deletes them by
+# hand. Do not add them to `prefixes` (portal-routes.sh checks they survive).
 set -eu
 root=/srv/apk-files
 prefixes="sample_conversion voice_synth"

@@ -64,4 +64,12 @@ esac
 printf '%s:%s\n' "$user" "$hash" > "$dir/gateway.htpasswd.new"
 chmod 640 "$dir/gateway.htpasswd.new"; chgrp nginx "$dir/gateway.htpasswd.new" 2>/dev/null || true
 mv "$dir/gateway.htpasswd.new" "$dir/gateway.htpasswd"
+
+# THE MODEL ARCHIVE'S TWO FOLDERS (ifc/, bcf/: immutable listed versions per
+# project, never swept). Made here, not in the image, because an existing volume
+# is never re-seeded: GET /api/files/ifc/ lists [] on a fresh bench instead of 404.
+for kind in ifc bcf; do
+    mkdir -p "/srv/apk-files/$kind"
+    chown nginx:nginx "/srv/apk-files/$kind" 2>/dev/null || true
+done
 echo "40-apk-file-store.sh: in-network writers: $(grep -c ' 1;' /etc/nginx/conf.d/00-apk-file-store-writers.conf) subnet(s); gateway credential: $([ "$hash" = '!' ] && echo 'unset (locked)' || echo set)"

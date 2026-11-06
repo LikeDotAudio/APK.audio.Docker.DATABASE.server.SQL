@@ -23,8 +23,22 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "== build $IMAGE"
-docker build -q -f "$ROOT/PODS/POD.database/DATABASE.server.SQL/Docker/Dockerfile" -t "$IMAGE" "$ROOT" >/dev/null
+# APK_ROUTE_TEST_IMAGE=<an image already built from Docker/Dockerfile> skips the
+# build and runs THIS checkout's nginx.conf and file-store start scripts in it
+# (bind-mounted over the baked copies): the routes and the store rules are
+# checked without building anything. Without it the image is built, as compose does.
+MOUNTS=()
+if [ -n "${APK_ROUTE_TEST_IMAGE:-}" ]; then
+    IMAGE="$APK_ROUTE_TEST_IMAGE"
+    SQL="$ROOT/PODS/POD.database/DATABASE.server.SQL/SRC"
+    echo "== no build: $IMAGE with this checkout's nginx.conf and file-store scripts"
+    MOUNTS=(--mount "type=bind,source=$SQL/nginx.conf,target=/etc/nginx/conf.d/default.conf,readonly"
+            --mount "type=bind,source=$SQL/portal/file-store/40-apk-file-store.sh,target=/docker-entrypoint.d/40-apk-file-store.sh,readonly"
+            --mount "type=bind,source=$SQL/portal/file-store/50-apk-file-retention.sh,target=/docker-entrypoint.d/50-apk-file-retention.sh,readonly")
+else
+    echo "== build $IMAGE"
+    docker build -q -f "$ROOT/PODS/POD.database/DATABASE.server.SQL/Docker/Dockerfile" -t "$IMAGE" "$ROOT" >/dev/null
+fi
 # A test-only credential, minted the way the gateway's is (bcrypt, by Caddy).
 CADDY="${APK_ROUTE_TEST_CADDY:-caddy:2-alpine}"
 HASH="$(docker run --rm "$CADDY" caddy hash-password --plaintext route-test)"
@@ -42,7 +56,7 @@ for _ in $(seq 50); do docker logs "$ID-stub" 2>&1 | grep -q 'stub: ready' && br
 docker create --name "$ID-portal" --network "$ID" --network-alias portal \
     -p 127.0.0.1::80 -e APK_LAN_PORTAL_IP=10.231.77.10 -e APK_GATEWAY_PASSWORD_HASH="$HASH" \
     -e APK_FILES_RETENTION_HOURS=1 -e APK_FILES_SWEEP_SECONDS=2 \
-    --mount "type=volume,source=$ID-files,target=/srv/apk-files" "$IMAGE" >/dev/null
+    --mount "type=volume,source=$ID-files,target=/srv/apk-files" "${MOUNTS[@]}" "$IMAGE" >/dev/null
 docker network connect --ip 10.231.77.10 "$ID-lan" "$ID-portal"
 docker start "$ID-portal" >/dev/null
 
@@ -95,7 +109,9 @@ echo "== retention (APK_FILES_RETENTION_HOURS=1, swept every 2 s)"
 docker exec "$ID-portal" sh -c '
     touch -d "$(date -u -d @$(( $(date +%s) - 7200 )) "+%Y-%m-%d %H:%M:%S")" /srv/apk-files/sample_conversion/job-lan/kick.aif
     mkdir -p /srv/apk-files/not_retained && echo keep > /srv/apk-files/not_retained/old.txt
-    touch -d "$(date -u -d @$(( $(date +%s) - 7200 )) "+%Y-%m-%d %H:%M:%S")" /srv/apk-files/not_retained/old.txt'
+    touch -d "$(date -u -d @$(( $(date +%s) - 7200 )) "+%Y-%m-%d %H:%M:%S")" /srv/apk-files/not_retained/old.txt
+    for f in /srv/apk-files/ifc/bench-route-test/bench-20261106T120000Z.ifc /srv/apk-files/bcf/bench-route-test/issues-1.bcfzip; do
+        touch -d "$(date -u -d @$(( $(date +%s) - 7200 )) "+%Y-%m-%d %H:%M:%S")" "$f"; done'
 sleep 5
 ret_fail=0
 expect() { # name expected actual
@@ -106,6 +122,8 @@ expect "…and the job folder it leaves empty goes too"     no  "$(docker exec "
 expect "a fresh file is kept"                             200 "$(code /api/files/sample_conversion/job-in-network/kick.aif)"
 expect "nothing outside the retained prefix is touched"   yes "$(docker exec "$ID-portal" sh -c '[ -f /srv/apk-files/not_retained/old.txt ] && echo yes || echo no')"
 expect "the staging dir survives"                         yes "$(docker exec "$ID-portal" sh -c '[ -d /srv/apk-files/.tmp ] && echo yes || echo no')"
+expect "an old IFC model version is never swept"          200 "$(code /api/files/ifc/bench-route-test/bench-20261106T120000Z.ifc)"
+expect "an old BCF version is never swept"                200 "$(code /api/files/bcf/bench-route-test/issues-1.bcfzip)"
 [ "$ret_fail" = 0 ] || exit 1
 
 start_log="$(docker logs "$ID-portal" 2>&1)"   # captured: `| grep -q` would SIGPIPE under pipefail
