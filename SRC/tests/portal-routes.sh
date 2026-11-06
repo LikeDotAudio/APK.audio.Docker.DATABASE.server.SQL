@@ -33,7 +33,7 @@ docker network create "$ID" >/dev/null
 docker network create --subnet 10.231.77.0/24 "$ID-lan" >/dev/null
 docker volume create "$ID-files" >/dev/null
 docker run -d --name "$ID-stub" --network "$ID" \
-    --network-alias web-static --network-alias os-api --network-alias snmp \
+    --network-alias web-static --network-alias os-api --network-alias snmp --network-alias bim \
     --network-alias php --network-alias scan-api --network-alias Broker-Mosquitto \
     --mount "type=bind,source=$HERE,target=/t,readonly" "$PY" python -I /t/portal_stub.py >/dev/null
 for _ in $(seq 50); do docker logs "$ID-stub" 2>&1 | grep -q 'stub: ready' && break; sleep 0.2; done
@@ -113,6 +113,6 @@ grep -q '40-apk-file-store.sh: in-network writers: [1-9]' <<<"$start_log" \
     || { echo "FAIL the start script did not write an allow list"; exit 1; }
 grep -q 'gateway credential: set' <<<"$start_log" \
     || { echo "FAIL the start script did not take the gateway credential"; exit 1; }
-grep -q '50-apk-file-retention.sh: deleting files under sample_conversion older than 1 h (60 min)' <<<"$start_log" \
+grep -qE '50-apk-file-retention.sh: deleting files under .*sample_conversion.* older than 1 h \(60 min\)' <<<"$start_log" \
     || { echo "FAIL the retention loop did not start"; exit 1; }
 echo PASS

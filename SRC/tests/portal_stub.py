@@ -1,7 +1,7 @@
 """Every HTTP upstream Storage-Portal proxies to, as one stub that says who it is.
 
 Run by portal-routes.sh on a throwaway network, aliased web-static (80),
-os-api (8080), snmp (8140) and Broker-Mosquitto (9001, the bus WebSocket
+os-api (8080), snmp (8140), bim (8150) and Broker-Mosquitto (9001, the bus WebSocket
 behind /mqtt — a plain GET here proves the route, not the upgrade), and also php / scan-api so nginx's static
 `fastcgi_pass php:9000` resolves at start (those answer nothing on 9000, so a
 FastCGI route reads as a 502 — reached, not served). Stdlib only.
@@ -11,7 +11,7 @@ import socketserver
 import threading
 from http.server import BaseHTTPRequestHandler
 
-PORTS = {'web-static': 80, 'os-api': 8080, 'snmp': 8140, 'Broker-Mosquitto': 9001}
+PORTS = {'web-static': 80, 'os-api': 8080, 'snmp': 8140, 'Broker-Mosquitto': 9001, 'bim': 8150}
 
 
 def handler_for(name):

@@ -28,5 +28,7 @@ GET	/plugins/snmp/api/state	200	snmp	/plugins/snmp/api/state
 POST	/plugins/snmp/api/set	403	-	-
 GET	/plugins/snmp/ui/	404	-	-
 POST	/api/frames/save	403	-	-
+GET	/api/bim/bench	200	bim	/api/bim/bench
+PUT	/api/bim/bench/connections/P1	403	-	-
 GET	/api/db/tables	502	-	-
 GET	/api/nothing	404	-	-
