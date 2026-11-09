@@ -8,7 +8,7 @@
 #   APK_FILES_SWEEP_SECONDS     how often to look, default 600.
 #
 # WHAT IT DELETES: regular files under the RETAINED prefixes (today
-# sample_conversion/ and voice_synth/, the same names as nginx.conf's allow-list) whose mtime is
+# sample_conversion/, voice_synth/ and singer/, the same names as nginx.conf's allow-list) whose mtime is
 # older than the retention, then the job folders that leaves empty. A job's
 # files are a hand-off between the convert page and the worker, not an archive:
 # a day is ample for the page to fetch its result. Nothing outside those
@@ -18,7 +18,7 @@
 # hand. Do not add them to `prefixes` (portal-routes.sh checks they survive).
 set -eu
 root=/srv/apk-files
-prefixes="sample_conversion voice_synth"
+prefixes="sample_conversion voice_synth singer"
 hours="${APK_FILES_RETENTION_HOURS:-24}"
 every="${APK_FILES_SWEEP_SECONDS:-600}"
 
