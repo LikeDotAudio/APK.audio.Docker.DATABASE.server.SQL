@@ -75,5 +75,11 @@ Storage-Portal (`:8080`) is the bench's door-less read portal beside the gateway
 - **File-store retention** — `SRC/portal/file-store/50-apk-file-retention.sh` (an entrypoint background loop, no sidecar) deletes `sample_conversion/` files older than `APK_FILES_RETENTION_HOURS` (default 24; `0` = keep forever; a non-number keeps files and says so) every `APK_FILES_SWEEP_SECONDS` (600), then empty job folders; nothing outside the prefix, never `.tmp`. Both variables pass through compose. Verified: `docker build`; `portal-routes.sh` with retention 1 h and a 2 s sweep — a back-dated file and its folder go, a fresh file and a back-dated file outside the prefix stay; default/0/invalid start lines checked.
 - **Kept by design: in-network PUT trust** — any container on `apk-audio_default` may PUT to `/api/files/` without a credential: it is the stack's private bridge, the same trust boundary as the worker's other services; the published port and the macvlan LAN never count. Written down in PRINCIPLES.md and ARCHITECTURE.md with the way to tighten it (a per-worker token checked beside `$file_store_auth`).
 
+## Delivered 2026-11-12
+
+From this repository's own commits (the commit message is the record):
+
+- File store takes youtube_audio: Worker-YOUTUBE_AUDIO's fetched songs for the Song Analyzer, swept like the other hand-offs (`2686d23`)
+
 ## Releases
 - **Released `2.0.0`, tag `v2.0.0`** (2026-11-01, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.
