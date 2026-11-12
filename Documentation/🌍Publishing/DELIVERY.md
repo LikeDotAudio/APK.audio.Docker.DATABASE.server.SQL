@@ -31,6 +31,16 @@ the root's `.apk.scripts/deploy_all.py`.
 - Cluster mode is opt-in by environment; nothing switches it.
 - Restoring a backup (`restore-verify.sh` only verifies) and widening `STORAGE_PORTAL_BIND` are manual decisions.
 
+## Delivered 2026-11-05 – 2026-11-09
+
+From this repository's own commits (the commit message is the record):
+
+- portal: voice_synth file-store prefix — Worker-VOICE_SYNTH hands each spoken WAV over by URL, swept like sample_conversion (`50c4526`)
+- portal: /api/bim/* reads go to DATABASE.server.BIM (GET/HEAD only) — the Simulation's bench, the BIM window and the touch panels on :8080 (ROAD-3529) (`ab0fd99`)
+- portal: the model archive — /api/files/ifc/<project>/<version>.ifc (model/step, alias application/x-step) and bcf/<project>/<version>.bcfzip as immutable listed versions, never swept (viewers-plumbing-6/7) (`2ffa81d`)
+- portal /mqtt: strip Cookie — the broker drops a websocket upgrade whose headers pass ~4 KB, so Chrome on localhost (every app's cookies) never got a bus while curl/node did (`37fbb79`)
+- File store: the singer prefix, for Worker-SINGER's rendered songs (`342bd2e`)
+
 ## Delivered 2026-11-04: the bus on the portal's origin
 
 - `location = /mqtt` in `SRC/nginx.conf` proxies the WebSocket upgrade to `Broker-Mosquitto:9001`. Before it, a
