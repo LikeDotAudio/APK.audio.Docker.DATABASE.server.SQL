@@ -9,5 +9,6 @@ How to use it and how it is built.
 |---|---|
 | [APK-API.md](APK-API.md) | APK:API — the tier apk.audio actually executes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture — DATABASE.server.SQL |
+| [INTERFACES.md](INTERFACES.md) | APK.audio.Docker.DATABASE.server.SQL — interfaces and deployment |
 | [SMOKE.md](SMOKE.md) | Smoke test — DATABASE.server.SQL |
 <!-- /wiki:index -->
