@@ -61,6 +61,49 @@ The variables are in `Docker/docker-compose.yml`.
 
 `apk-audio_sql-node-{1,2,3}-data`, `apk-audio-logs`, `apk-audio_storage-files`, and a frames socket volume. Backups go to a host folder.
 
+## Storage-Portal routes (`SRC/nginx.conf`)
+
+| Route | Result |
+|---|---|
+| `GET /`, `/index.html` | 302 to `/APK%3AOS/index.html`, query kept (`:69-73`) |
+| `/manager` | 404 with a note; DockTor is not served here (`:81`) |
+| `/APK:FrontEnd/`, `/FrontEnd/`, `/engine/`, `/APK:OS/`, `/SPOG/`, `/APK:SPOG/`, `/spog/`, `/APK:Softapps/`, `/Softapps/` | proxy to `web-static:80` (`:158-285`) |
+| `/OS/` | rewritten to `/APK:OS/`, with `Deprecation` and `Sunset` (1 May 2027) headers (`:251`) |
+| `GET /[APK:]Softapps/TIME/TIME.gantt/*.json` | `os-api:8080`; on 404 the shipped file from `web-static` (`:198-216`) |
+| `/api/instrument*`, `/api/device*`, `/api/os/`, `/discovery/`, `/api/komands` | proxy to `os-api:8080` (`:434-503`) |
+| `GET /plugins/snmp/api/` | proxy to `snmp:8140` (`:413`) |
+| `GET /api/bim/` | proxy to `bim:8150` (`:518`) |
+| `GET /api/frames/` | proxy to the Unix socket `/run/apk-frames/frames.sock` (`:547`) |
+| `/api/{db_status,get_peaks,upload_peak}.php` | FastCGI to `scan-api:9000` (`:586`) |
+| other `*.php`, and `*.{py,pyc,rs,toml,lock,ini,sh}` | 404 (`:616-624`) |
+
+## File store details
+
+- `PUT` and `GET` work under `/api/files/{sample_conversion,voice_synth,singer,youtube_audio}/<path>`, up to 128 MiB (`SRC/nginx.conf:325`).
+- A `PUT` from outside the compose network needs HTTP Basic, realm `APK.audio bench`. The user is `APK_GATEWAY_USER` (default `apk`). The password is checked against the bcrypt `APK_GATEWAY_PASSWORD_HASH`. An unset hash locks outside writes (`SRC/portal/file-store/40-apk-file-store.sh:58-60`).
+- `APK_LAN_PORTAL_IP` names the macvlan interface, which never counts as inside the network (`40-apk-file-store.sh:30`).
+
+## Operator tools
+
+| Command | Contract |
+|---|---|
+| `backup.sh loop\|now` | default `loop`; other words exit 2 (`SRC/tools/backup.sh:185`) |
+| `<BACKUP_DIR>/apkaudio-*.mbstream.zst` | the backup files; `LATEST.json` = `{at, result, file, node}` (`backup.sh:128-131`) |
+| `restore-verify.sh [file]` | default the newest backup (`SRC/tools/restore-verify.sh:19`) |
+| `migrate-from-storage.sh` | one copy from the old `mariadb`; needs `SQL_MIGRATE_SOURCE_PASSWORD`; host and user from `SQL_MIGRATE_SOURCE_HOST`, `_USER`. It does not copy `APK.audio/Gui/Live/#` or `APK.audio/System/Protocols/komand/monitor/in` (`:62-64`) |
+
+## Other environment variables
+
+| Name | Use |
+|---|---|
+| `SQL_CLUSTER_NODE`, `SQL_CLUSTER_SEED`, `SQL_CLUSTER_DATABASE`, `SQL_CLUSTER_APP_USER`, `SQL_CLUSTER_APP_PASSWORD`, `SQL_CLUSTER_PROXY_HOST` | set inside the containers by the compose file; the scripts read them |
+| `APKAUDIO_LOG_DIR` | log folder of each container |
+| `APK_MIGRATION_DIR` | migration folder, default `/opt/apk/migrations` (`SRC/tools/apply-schemas.sh:39`) |
+| `APKAUDIO_REPO` | checkout root, needed by `docker-compose.live.yml` |
+| `APK_LAN_PARENT`, `_SUBNET`, `_GATEWAY`, `_RANGE`, `_SHIM_IP`, `_PORTAL_IP` | `docker-compose.macvlan.yml:68-98` |
+| `APK_API_DSN`, `APK_API_USER`, `APK_API_PASS`, `APK_DELTA_SCHEMA` | `SRC/API/tests/` only |
+| `APK_GATE_TEST_DB`, `APK_ROUTE_TEST_IMAGE`, `_PYTHON`, `_CADDY` | test suites only |
+
 ## External standards
 
 ISO 10303-21 (`model/step` for IFC), BCF zip, UUIDv7 for capture keys, the MQTT WebSocket subprotocol `mqtt`.
