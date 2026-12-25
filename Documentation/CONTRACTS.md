@@ -3,6 +3,8 @@
 Part of the **APK.audio** contracts framework (`contracts/` at the APK.audio repository root:
 `@apkaudio/contracts` for TypeScript, `apkaudio-contracts` for Rust, `apkaudio_contracts` for Python).
 
+The full contract page is [🤝Standards and Protocols/CONTRACTS.md](%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md). This page is the short statement.
+
 ---
 
 ## This stack has no bus binding

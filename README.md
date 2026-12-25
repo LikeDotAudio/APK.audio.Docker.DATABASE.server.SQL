@@ -1,5 +1,7 @@
 # 🗄️ DATABASE.server.SQL — Consolidated SQL Database Server & Storage Web Tier
 
+**Documentation:** [Manual](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/MANUAL.md) · [Contracts](Documentation/%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md) · [Character](Documentation/%F0%9F%8F%9BPhilosophy/CHARACTER.md) · [Ideas](Documentation/%F0%9F%92%A1Notes%20and%20Ideas/DEVELOPMENT-IDEAS.md)
+
 The consolidated MariaDB SQL database server and storage web tier for the APK.audio ecosystem.
 ProxySQL is **always the front door (`sql-proxy:3306` on the Docker network, and `127.0.0.1:3306` on the host)**,
 supporting two operation modes:

@@ -11,7 +11,7 @@ PHP tier deployed by FTPS to `https://apk.audio/APK:API/` — its manual is [APK
 docker compose -f 'PODS/POD.database/DATABASE.server.SQL/Docker/docker-compose.yml' up -d --build
 SQL_CLUSTER_MODE=cluster docker compose -f '…/docker-compose.yml' --profile cluster up -d --build   # 3 nodes
 docker exec SQL-Backup cluster-status.sh
-mariadb -h 127.0.0.1 -u apkaudio -pDEV.DB apkaudio            # through SQL-Proxy
+mariadb -h 127.0.0.1 -u apkaudio -p apkaudio                   # through SQL-Proxy
 xdg-open http://127.0.0.1:8080/                              # Storage-Portal
 ```
 
@@ -41,6 +41,7 @@ host 127.0.0.1 ────┘                          └─▶ SQL-Node-3 ─
 browser ─▶ Storage-Portal :8080 ─┬─ / → 302 /APK%3AOS/; status.html (own); Documentation/ (no LOGS/, STORAGE/, .py; source types 404); /manager* → 404 note
                                  ├─ /APK:OS/, /OS/, /APK:Softapps/, /Softapps/, /APK:FrontEnd/, /FrontEnd/, /engine/ ─▶ web-static:80
                                  ├─ /api/instrument(s), /api/device(s), /api/os/, /api/komands ─▶ os-api:8080
+                                 ├─ /api/bim/* (GET only) ─▶ bim:8150 (DATABASE.server.BIM); /discovery/ ─▶ Discovery Engine relay
                                  ├─ /mqtt (WebSocket upgrade, pass-through) ─▶ Broker-Mosquitto:9001
                                  ├─ /(APK:)Softapps/TIME/TIME.gantt/*.json (GET only; writes 403) ─▶ os-api:8080 (os-gantt volume; GET 404 ─▶ web-static)
                                  ├─ /api/frames/* (GET only; writes 403) ─▶ unix:frames.sock ─▶ orchestrator
@@ -72,11 +73,11 @@ browser ─▶ Storage-Portal :8080 ─┬─ / → 302 /APK%3AOS/; status.html 
 | File | Author | Applied by |
 |---|---|---|
 | `delta-capture.mariadb.sql` | `PODS/POD.THICK/NODE.BareMetal/SRC/Core/DATABASE.schema.SQL/schema/` | `SQL-Schema-Init` (as `10-…`), APK:API installer (staged copy) |
-| `schema.scanalyzer.mariadb.sql` | SCANALYZER.Like.audio, `Docker/` | `SQL-Schema-Init` (as `20-…`); by hand: `docker exec -i SQL-Node-1 mariadb -uapkaudio -pDEV.DB apkaudio < PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Docker/schema.scanalyzer.mariadb.sql` |
+| `schema.scanalyzer.mariadb.sql` | SCANALYZER.Like.audio, `Docker/` | `SQL-Schema-Init` (as `20-…`); by hand: `docker exec -i SQL-Node-1 mariadb -uapkaudio -p apkaudio < PODS/POD.THIN/Softapps/SCANALYZER_SUITE/SCANALYZER.Like.audio/Docker/schema.scanalyzer.mariadb.sql` |
 
 ## The file store (`/api/files/`)
 
-`SRC/nginx.conf` serves `GET`/`HEAD` and stores `PUT` bodies under `/api/files/sample_conversion/<path>` in the
+`SRC/nginx.conf` serves `GET`/`HEAD` and stores `PUT` bodies under `/api/files/{sample_conversion,voice_synth,singer,youtube_audio}/<path>` in the
 volume `apk-audio_storage-files` (≤ 128 MiB, 409 on an existing name, safe segments, prefix allow-list). Two start
 scripts in `/docker-entrypoint.d/` (from `SRC/portal/file-store/`) set it up before nginx:
 
@@ -84,7 +85,7 @@ scripts in `/docker-entrypoint.d/` (from `SRC/portal/file-store/`) set it up bef
   this container's bridge subnets minus each bridge gateway and minus the macvlan NIC (`APK_LAN_PORTAL_IP`), and the
   htpasswd of the gateway's credential (`APK_GATEWAY_USER` / `APK_GATEWAY_PASSWORD_HASH`; unset = locked). The
   `$file_store_auth` map asks for that credential exactly when a PUT is not in-network.
-- `50-apk-file-retention.sh` starts a background loop that deletes `sample_conversion/` files older than
+- `50-apk-file-retention.sh` starts a background loop that deletes files under those four prefixes older than
   `APK_FILES_RETENTION_HOURS` (default 24, decimals allowed, `0` = keep forever) every `APK_FILES_SWEEP_SECONDS`
   (600), then the job folders left empty. Nothing else in the volume is touched.
 

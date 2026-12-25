@@ -8,16 +8,16 @@ its line. Ecosystem rules are cited from the root
 |---|---|
 | **One address for the database.** Capture, PHP and the host all go through `sql-proxy:3306`; single and cluster mode look the same from outside. | `SRC/proxy/proxysql-start.sh` (renders `proxysql.cnf.template` from `SQL_CLUSTER_PEERS`); `SQL-Proxy` is the only published DB port (`127.0.0.1:${SQL_CLUSTER_PORT:-3306}`) |
 | **Optional weight is a profile** (law 5). | `profiles: ["cluster"]` on nodes 2 and 3, `Docker/docker-compose.yml:81`, `:97` |
-| **One-shot tasks exit clean** (law 6). | `SQL-Schema-Init`, `restart: "no"` at `Docker/docker-compose.yml:150` |
+| **One-shot tasks exit clean** (law 6). | `SQL-Schema-Init`, `restart: "no"` at `Docker/docker-compose.yml:158` |
 | **Schemas are idempotent, never drop; expected objects are read from the files, not typed.** | `SRC/tools/apply-schemas.sh` header and its `sed`/`mapfile` loop |
 | **A shape change is a numbered, forward-only migration**, applied once and checksummed; an edited applied migration stops schema-init. | `SRC/schema.ledger.mariadb.sql`, `SRC/migrations/0000-ledger-begins.sql`, the migrations loop in `SRC/tools/apply-schemas.sh`; `SRC/tools/tests/apply-schemas.test.sh` |
 | **Views are the published shape; tables are internal.** A reader that must survive refactors lists `?kind=view`. | `SRC/db-browser/db/tables.php` header |
-| **One copy of each schema, baked from its author.** delta-capture comes from NODE.BareMetal; scanalyzer from SCANALYZER.Like.audio; the APK:API's copy is staged, never tracked. | `Docker/Dockerfile.node:36-37`, `Docker/Dockerfile.php:51,60`; `.gitignore` (`SRC/API/schema.mariadb.sql`); `SRC/API/tests/run.sh` |
-| **One served copy of each tree.** OS and Softapps are proxied from web-static, not baked here. | `location /APK:OS/` … `/Softapps/` at `SRC/nginx.conf:77-99` (PLAN-3421.01) |
-| **Upstreams resolved per request**, so the portal starts without its neighbours. | `resolver 127.0.0.11` at `SRC/nginx.conf:69`, `set $scan_api` |
-| **Configuration COPYed at build time** (law 8); the one bind mount is the host backup directory. | `Docker/Dockerfile*`; `SQL_CLUSTER_BACKUP_DIR` at `Docker/docker-compose.yml:191` |
+| **One copy of each schema, baked from its author.** delta-capture comes from NODE.BareMetal; scanalyzer from SCANALYZER.Like.audio; the APK:API's copy is staged, never tracked. | `Docker/Dockerfile.node:36-37`, `.gitignore` (`SRC/API/schema.mariadb.sql`); `SRC/API/tests/run.sh` |
+| **One served copy of each tree.** OS and Softapps are proxied from web-static, not baked here. | `location /APK:OS/` … `/Softapps/` at `SRC/nginx.conf:221-280` (PLAN-3421.01) |
+| **Upstreams resolved per request**, so the portal starts without its neighbours. | `resolver 127.0.0.11` at `SRC/nginx.conf:147`, `set $scan_api` |
+| **Configuration COPYed at build time** (law 8); the one bind mount is the host backup directory. | `Docker/Dockerfile*`; `SQL_CLUSTER_BACKUP_DIR` at `Docker/docker-compose.yml:199` |
 | **State in volumes pinned by name** (law 7). | `apk-audio_sql-node-{1,2,3}-data`, `volumes:` block |
-| **Backups land outside Docker**, from read-only datadir mounts. | `SQL-Backup`, `read_only: true` at `Docker/docker-compose.yml:181-189` |
+| **Backups land outside Docker**, from read-only datadir mounts. | `SQL-Backup`, `read_only: true` at `Docker/docker-compose.yml:185-197` |
 | **Another app's code is that app's stack.** Scanalyzer's PHP runs in `scan-api`, reached by name. | `location ~ /api/(db_status\|get_peaks\|upload_peak)\.php$` in `SRC/nginx.conf`; `Docker/Dockerfile.php` (PLAN-3424.01) |
 | **Whitelist, not blacklist.** Read-only first words, one statement, rows capped by the reader; only named `.php` routes execute. | `$allowed` at `SRC/db-browser/db/query.php:72`, semicolon refusal at `:66-69`, row cap in the fetch loop; `return 404` after the named PHP locations in `SRC/nginx.conf` |
 | **Read-only is the engine's word, not the gate's.** `/api/db/query` runs inside `START TRANSACTION READ ONLY` and rolls back, and refuses locking reads; the app user has no FILE privilege, so `INTO OUTFILE` is refused too. | `SRC/db-browser/db/query.php:77-99` (LOOSE-database-server-sql-the-apidbquery-gate); every refusal tested by `SRC/db-browser/tests/run.sh` |
@@ -25,7 +25,7 @@ its line. Ecosystem rules are cited from the root
 | **No door, no writes.** Auth is the gateway's; this port has none, so the orchestrator's `/api/frames/*`, the switch engine's `/plugins/snmp/api/*` and the GANTT's project files are proxied for reads only and every write is refused. | `location /api/frames/`, `location /plugins/snmp/api/` and the `TIME.gantt/[^/]+\.json` location with `limit_except GET` in `SRC/nginx.conf` (LOOSE-database-server-sql-storageportal-8080-nginx, LOOSE-storage-portal-snmp-route, LOOSE-storage-portal-gantt-put) |
 | **The file store's door is the gateway's rule.** Reads open; a PUT needs the gateway credential unless it comes from an in-network container; the published port and the macvlan LAN never count as in-network; never an overwrite. | `location ~ ^/api/files/` and the `$file_store_auth` map in `SRC/nginx.conf`; `SRC/portal/file-store/40-apk-file-store.sh`; tested by `SRC/tests/file_store_check.py` from three vantage points |
 | **The bus rides the page's own origin.** A page on `:8080` reaches the broker at same-origin `/mqtt`, never a port guess, so one forwarded port carries both page and bus. | `location = /mqtt` in `SRC/nginx.conf`; row `GET /mqtt` in `SRC/tests/portal_routes.tsv` |
-| **Caches must ask first.** | `add_header Cache-Control "no-cache" always` at `SRC/nginx.conf:28` |
+| **Caches must ask first.** | `add_header Cache-Control "no-cache" always` at `SRC/nginx.conf:62` |
 | **Say what the gate is.** Both PHP tiers state they are not access control. | headers of `SRC/db-browser/db/query.php`, `SRC/API/index.php` |
 
 ## Where the code bends a rule
